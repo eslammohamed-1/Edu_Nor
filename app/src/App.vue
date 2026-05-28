@@ -6,6 +6,7 @@ import AppToast from '@/components/common/AppToast.vue';
 import { useAdminSettingsStore } from '@/stores/admin/adminSettings';
 import { useAuthStore } from '@/stores/auth';
 import { useQuizStore } from '@/stores/quiz';
+import { useCurriculumStore } from '@/stores/curriculum';
 import AppIcon from '@/components/common/AppIcon.vue';
 import { ensureCsrfToken, useRemoteApi } from '@/services/http/client';
 
@@ -13,13 +14,17 @@ const route = useRoute();
 const authStore = useAuthStore();
 const settingsStore = useAdminSettingsStore();
 const quizStore = useQuizStore();
+const curriculumStore = useCurriculumStore();
 
 onMounted(async () => {
   if (useRemoteApi()) void ensureCsrfToken();
   try {
-    await quizStore.hydrateQuizzesFromApi();
+    await Promise.allSettled([
+      quizStore.hydrateQuizzesFromApi(),
+      curriculumStore.hydrateFromApi()
+    ]);
   } catch {
-    /* فشل تحميل الاختبارات — يُستخدم البيانات المحلية كـ fallback */
+    /* فشل تحميل البيانات — يُستخدم البيانات المحلية كـ fallback */
   }
 });
 

@@ -467,6 +467,23 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
           secondaryTrack: b.stage === 'secondary' ? b.secondaryTrack ?? null : null
         }
       });
+
+      // إرسال بريد التأكيد (Soft Verification)
+      const tokenStr = crypto.randomBytes(32).toString('hex');
+      await prisma.emailVerificationToken.create({
+        data: {
+          token: tokenStr,
+          userId: user.id,
+          expiresAt: new Date(Date.now() + 48 * 3600000) // 48 hours
+        }
+      });
+      const verifyUrl = `${env.APP_PUBLIC_URL}/verify-email?token=${tokenStr}`;
+      void sendEmail(env, {
+        to: email,
+        subject: 'تأكيد البريد الإلكتروني - منصة إديو نور',
+        text: `أهلاً ${user.name}،\n\nنرجو تأكيد بريدك الإلكتروني عبر الرابط التالي:\n${verifyUrl}\n\nإذا لم تطلب هذا التسجيل، يمكنك تجاهل هذه الرسالة.`
+      });
+
       appendLearnerExportCsv(env.CSV_DATA_DIR, user);
       const tokens = await issueTokens(user.id, user.role, req);
       setRefreshCookie(reply, tokens.refreshToken, env.JWT_REFRESH_EXPIRES_DAYS, env.COOKIE_SECURE);
@@ -474,6 +491,46 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
         user: toPublicUser(user),
         accessToken: tokens.accessToken
       });
+    }
+  );
+
+  app.post(
+    '/verify-email',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['token'],
+          properties: { token: { type: 'string' } }
+        },
+        response: {
+          200: { type: 'object', properties: { ok: { type: 'boolean' } } },
+          400: errorSchema
+        }
+      }
+    },
+    async (req, reply) => {
+      const parsed = z.object({ token: z.string() }).safeParse(req.body);
+      if (!parsed.success) return reply.status(400).send({ error: 'بيانات غير صالحة' });
+
+      const record = await prisma.emailVerificationToken.findUnique({
+        where: { token: parsed.data.token },
+        include: { user: true }
+      });
+
+      if (!record || record.expiresAt < new Date()) {
+        return reply.status(400).send({ error: 'رابط التأكيد غير صالح أو منتهي الصلاحية' });
+      }
+
+      await prisma.user.update({
+        where: { id: record.userId },
+        data: { emailVerifiedAt: new Date() }
+      });
+      await prisma.emailVerificationToken.deleteMany({
+        where: { userId: record.userId }
+      });
+
+      return reply.send({ ok: true });
     }
   );
 

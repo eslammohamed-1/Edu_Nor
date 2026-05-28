@@ -7,6 +7,9 @@ import type { MyCertificateDetail } from '@/services/certificateService';
 import { readStoredAuth } from '@/lib/authStorage';
 import AppIcon from '@/components/common/AppIcon.vue';
 import AppButton from '@/components/common/AppButton.vue';
+import QrcodeVue from 'qrcode.vue';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 
 const route = useRoute();
 const loading = ref(true);
@@ -34,6 +37,43 @@ function formatDate(iso: string): string {
 
 function printPage(): void {
   window.print();
+}
+
+const isDownloading = ref(false);
+const certRef = ref<HTMLElement | null>(null);
+
+async function downloadPDF(): Promise<void> {
+  if (!certRef.value || !cert.value) return;
+  isDownloading.value = true;
+  try {
+    // Hide no-print elements temporarily
+    const noPrintElements = certRef.value.querySelectorAll('.no-print');
+    noPrintElements.forEach(el => (el as HTMLElement).style.display = 'none');
+    
+    // Create canvas
+    const canvas = await html2canvas(certRef.value, {
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      backgroundColor: '#ffffff'
+    });
+    
+    // Restore elements
+    noPrintElements.forEach(el => (el as HTMLElement).style.display = '');
+
+    const imgData = canvas.toDataURL('image/jpeg', 1.0);
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+    
+    pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+    pdf.save(`EduNor_Certificate_${cert.value.recipientName.replace(/\s+/g, '_')}.pdf`);
+  } catch (err) {
+    console.error('PDF generation failed:', err);
+  } finally {
+    isDownloading.value = false;
+  }
 }
 
 async function copyVerifyLink(): Promise<void> {
@@ -85,9 +125,13 @@ onMounted(async () => {
           <AppIcon :name="copied ? 'Check' : 'Link2'" :size="18" />
           <span style="margin-inline-start: 8px">{{ copied ? 'تم النسخ' : 'نسخ رابط التحقق' }}</span>
         </AppButton>
-        <AppButton class="font-ar" @click="printPage">
+        <AppButton class="font-ar" variant="secondary" @click="printPage" :disabled="isDownloading">
           <AppIcon name="Printer" :size="18" />
           <span style="margin-inline-start: 8px">طباعة</span>
+        </AppButton>
+        <AppButton class="font-ar" @click="downloadPDF" :loading="isDownloading">
+          <AppIcon name="Download" :size="18" />
+          <span style="margin-inline-start: 8px">تحميل PDF</span>
         </AppButton>
       </div>
     </header>
@@ -95,7 +139,7 @@ onMounted(async () => {
     <div v-if="loading" class="state font-ar text-secondary">جاري التحميل…</div>
     <div v-else-if="error" class="state state--err font-ar">{{ error }}</div>
 
-    <article v-else-if="cert" class="cert-sheet animate-fade-in">
+    <article v-else-if="cert" class="cert-sheet animate-fade-in" ref="certRef">
       <div class="cert-frame">
         <div class="cert-corner cert-corner--tl" aria-hidden="true" />
         <div class="cert-corner cert-corner--tr" aria-hidden="true" />
@@ -131,12 +175,13 @@ onMounted(async () => {
           </div>
         </div>
 
-        <footer class="cert-footer font-ar text-secondary no-print">
-          <span>رابط التحقق العام:</span>
-          <a :href="verifyShareUrl" class="verify-link" target="_blank" rel="noopener">
-            {{ verifyShareUrl }}
-          </a>
-        </footer>
+        <div class="cert-qr-section" v-if="verifyShareUrl">
+          <QrcodeVue :value="verifyShareUrl" :size="80" level="M" />
+          <div class="cert-qr-text font-ar text-secondary">
+            <p>امسح الرمز للتحقق من الشهادة</p>
+            <p class="cert-qr-link no-print">{{ verifyShareUrl }}</p>
+          </div>
+        </div>
       </div>
     </article>
   </div>
@@ -301,19 +346,27 @@ onMounted(async () => {
   color: var(--color-gold);
 }
 
-.cert-footer {
+.cert-qr-section {
   margin-top: var(--space-2xl);
   padding-top: var(--space-lg);
   border-top: 1px solid color-mix(in srgb, var(--color-navy) 10%, transparent);
-  font-size: 0.85rem;
-  display: grid;
-  gap: 6px;
-  text-align: center;
-  word-break: break-all;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  text-align: start;
 }
 
-.verify-link {
+.cert-qr-text p {
+  font-size: 0.85rem;
+  margin: 2px 0;
+}
+
+.cert-qr-link {
+  font-family: monospace;
   color: var(--color-teal);
+  word-break: break-all;
+  max-width: 300px;
 }
 
 @media print {

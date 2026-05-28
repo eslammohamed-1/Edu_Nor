@@ -17,6 +17,7 @@ enum Role {
 model User {
   id              String  @id @default(cuid())
   email           String  @unique
+  emailVerifiedAt DateTime?
   passwordHash    String
   name            String
   role            Role    @default(student)
@@ -45,6 +46,7 @@ model User {
   notifications         Notification[]
   bookmarks             UserBookmark[]
   notes                 UserNote[]
+  emailVerificationTokens EmailVerificationToken[]
 }
 
 /// إحصائيات وتلعيب للطالب (U5)
@@ -427,4 +429,15 @@ model QuizAttemptAnswer {
 
   @@index([attemptId])
   @@index([questionId])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

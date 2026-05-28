@@ -49,5 +49,11 @@ export const publicRoutes: RouteRecordRaw[] = [
     name: 'register',
     component: () => import('@/views/RegisterPage.vue'),
     meta: { title: 'إنشاء حساب — إديو نور', requiresGuest: true }
+  },
+  {
+    path: '/verify-email',
+    name: 'verify-email',
+    component: () => import('@/views/VerifyEmailPage.vue'),
+    meta: { title: 'تأكيد البريد الإلكتروني — إديو نور' }
   }
 ];

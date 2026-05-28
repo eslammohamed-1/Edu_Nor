@@ -1,3 +1,4 @@
+import { Resend } from 'resend';
 import type { Env } from '../env.js';
 
 export interface SendEmailPayload {
@@ -7,13 +8,28 @@ export interface SendEmailPayload {
   html?: string;
 }
 
-/**
- * طبقة بريد: التطوير = سجل فقط؛ الإنتاج يمكن ربطها لاحقاً بـ SMTP/Resend عبر env.
- */
-export async function sendEmail(_env: Env, payload: SendEmailPayload): Promise<void> {
-  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
-    console.warn('[email] SMTP مُعرّف لكن الإرسال الفعلي غير مفعّل بعد — سجل الرسالة:');
+let resendInstance: Resend | null = null;
+
+export async function sendEmail(env: Env, payload: SendEmailPayload): Promise<void> {
+  if (env.RESEND_API_KEY) {
+    if (!resendInstance) resendInstance = new Resend(env.RESEND_API_KEY);
+    
+    try {
+      await resendInstance.emails.send({
+        from: `EduNor <${env.RESEND_FROM_EMAIL}>`,
+        to: payload.to,
+        subject: payload.subject,
+        text: payload.text,
+        html: payload.html || payload.text
+      });
+      return;
+    } catch (e) {
+      console.error('[email] فشل الإرسال عبر Resend:', e);
+      // Fallback to console
+    }
   }
+
+  // Fallback / Development logging
   const preview = payload.text.slice(0, 500);
   console.log(
     `[email] to=${payload.to} subject=${payload.subject}\n---\n${preview}${payload.text.length > 500 ? '…' : ''}\n---`

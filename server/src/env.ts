@@ -20,6 +20,10 @@ const envSchema = z.object({
   ENABLE_API_DOCS: z.coerce.boolean().default(false),
   /** رابط الواجهة العام لروابط استعادة كلمة المرور */
   APP_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
+  /** مفتاح Resend لإرسال البريد (اختياري) */
+  RESEND_API_KEY: z.string().optional(),
+  /** الإيميل الذي سيُرسل منه البريد (مثل noreply@edunor.com) */
+  RESEND_FROM_EMAIL: z.string().default('onboarding@resend.dev'),
   /** تعطيل فحص haveibeenpwned (مفيد محلياً بدون شبكة) */
   SKIP_BREACH_CHECK: z.coerce.boolean().default(false),
   /** CSP: يسمح بالاتصال بهذه الأصول بالإضافة لـ self (مفصول بفواصل) */

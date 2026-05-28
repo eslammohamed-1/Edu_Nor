@@ -15,6 +15,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  emailVerifiedAt?: string | null;
   /** ابتدائي / إعدادي / ثانوي */
   stage?: Stage;
   /** يُخزَّن فقط لطلاب `stage === 'secondary'` */

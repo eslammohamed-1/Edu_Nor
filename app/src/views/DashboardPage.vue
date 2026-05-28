@@ -14,6 +14,8 @@ import BadgesGrid from '@/components/student/BadgesGrid.vue';
 import { getApiBase } from '@/services/http/client';
 import { fetchMyLessonProgress } from '@/services/lessonProgressService';
 
+import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton.vue';
+
 const { user } = useAuth();
 const curriculum = useCurriculumStore();
 
@@ -116,7 +118,9 @@ const subjectProgress = computed(() => {
 </script>
 
 <template>
-  <div class="dashboard-page container">
+  <DashboardSkeleton v-if="curriculum.isLoading" />
+  
+  <div v-else class="dashboard-page container">
     <div v-if="user" class="dashboard-grid">
       <div class="dashboard-main">
         <DashboardStats :user-name="user.name" :stats="stats" />

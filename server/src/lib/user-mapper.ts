@@ -12,6 +12,7 @@ export interface PublicUser {
   secondaryTrack?: string;
   permissions?: string[];
   createdAt: string;
+  emailVerifiedAt?: string | null;
   /** هل أنهى الإرشاد الأولي (U5) */
   onboardingCompleted?: boolean;
   /** معرّفات المواد المفضّلة بعد الإرشاد */
@@ -51,6 +52,7 @@ export function toPublicUser(u: DbUser): PublicUser {
     secondaryTrack: u.secondaryTrack ?? undefined,
     permissions,
     createdAt: u.createdAt.toISOString(),
+    emailVerifiedAt: u.emailVerifiedAt?.toISOString(),
     onboardingCompleted: !!u.onboardingCompletedAt,
     favoriteSubjectIds
   };

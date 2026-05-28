@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useCurriculumStore } from '@/stores/curriculum';
 import { useAuth } from '@/composables/useAuth';
 import SubjectCard from '@/components/courses/SubjectCard.vue';
+import SubjectsSkeleton from '@/components/courses/SubjectsSkeleton.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import type { Stage, SubjectInfo } from '@/types/course';
 import { stageLabel } from '@/config/educationTracks';
@@ -113,7 +114,9 @@ watch(
 </script>
 
 <template>
-  <div class="subjects-page">
+  <SubjectsSkeleton v-if="store.isLoading" />
+  
+  <div v-else class="subjects-page">
     <section class="page-hero">
       <div class="container">
         <h1 class="page-title text-navy font-ar">
