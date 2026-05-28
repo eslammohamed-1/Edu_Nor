@@ -31,6 +31,17 @@ const isLast = computed(() => {
 });
 
 const quizList = computed(() => store.quizzesInCatalog);
+const searchQuery = ref('');
+
+const filteredQuizList = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  if (!q) return quizList.value;
+  return quizList.value.filter(
+    (quiz) =>
+      quiz.title.toLowerCase().includes(q) ||
+      quiz.description.toLowerCase().includes(q)
+  );
+});
 
 async function start(id: string) {
   const ok = await store.startQuiz(id);
@@ -99,9 +110,26 @@ onUnmounted(() => {
   <div class="quiz-page">
     <div v-if="!currentQuiz" class="container quiz-picker">
       <h1 class="text-navy font-ar">اختر اختباراً</h1>
-      <p class="text-secondary font-ar mb-xl">ابدأ اختبارك الذي تريد الآن.</p>
-      <div class="quiz-list">
-        <div v-for="q in quizList" :key="q.id" class="quiz-card">
+      <p class="text-secondary font-ar mb-md">ابدأ اختبارك الذي تريد الآن.</p>
+
+      <div class="quiz-filters">
+        <div class="quiz-search-bar">
+          <AppIcon name="Search" :size="18" color="var(--text-muted)" class="quiz-search-icon" />
+          <input
+            v-model="searchQuery"
+            type="search"
+            class="quiz-search-input font-ar"
+            placeholder="ابحث عن اختبار..."
+          />
+        </div>
+      </div>
+
+      <div v-if="filteredQuizList.length === 0" class="empty-state">
+        <AppIcon name="SearchX" :size="48" color="var(--text-muted)" />
+        <p class="font-ar text-secondary">لا توجد اختبارات مطابقة</p>
+      </div>
+      <div v-else class="quiz-list">
+        <div v-for="q in filteredQuizList" :key="q.id" class="quiz-card">
           <div class="quiz-card-head">
             <AppIcon name="HelpCircle" :size="32" color="var(--color-gold)" />
             <div>
@@ -206,7 +234,50 @@ onUnmounted(() => {
   margin-bottom: var(--space-xs);
 }
 
-.mb-xl { margin-bottom: var(--space-xl); }
+.mb-md { margin-bottom: var(--space-md); }
+
+.quiz-filters {
+  margin-bottom: var(--space-lg);
+}
+
+.quiz-search-bar {
+  position: relative;
+  max-width: 400px;
+}
+
+.quiz-search-icon {
+  position: absolute;
+  inset-inline-start: var(--space-md);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.quiz-search-input {
+  width: 100%;
+  height: 44px;
+  padding-inline-start: calc(var(--space-md) * 2 + 18px);
+  padding-inline-end: var(--space-md);
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-full);
+  font-size: var(--text-body-sm);
+  outline: none;
+  color: var(--text-primary);
+}
+
+.quiz-search-input:focus {
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 3px rgba(244, 168, 37, 0.15);
+}
+
+.empty-state {
+  text-align: center;
+  padding: var(--space-3xl) var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+}
 
 .quiz-list {
   display: grid;

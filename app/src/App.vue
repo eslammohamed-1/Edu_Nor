@@ -14,12 +14,14 @@ const authStore = useAuthStore();
 const settingsStore = useAdminSettingsStore();
 const quizStore = useQuizStore();
 
-onMounted(() => {
+onMounted(async () => {
   if (useRemoteApi()) void ensureCsrfToken();
+  try {
+    await quizStore.hydrateQuizzesFromApi();
+  } catch {
+    /* فشل تحميل الاختبارات — يُستخدم البيانات المحلية كـ fallback */
+  }
 });
-
-// init() يُستدعى في main.ts — لا نكرره هنا
-void quizStore.hydrateQuizzesFromApi();
 
 const isAdminRoute = computed(() => route.path.startsWith('/admin'));
 const maintenanceMode = computed(() => settingsStore.settings.features.maintenanceMode);

@@ -89,6 +89,14 @@ function nextTour() {
     void finish();
   }
 }
+
+async function skipOnboarding() {
+  // اختيار أول مادة تلقائياً إن لم يختار شيء
+  if (selected.value.length < 1 && subjects.value.length > 0) {
+    selected.value = [subjects.value[0].id];
+  }
+  await finish();
+}
 </script>
 
 <template>
@@ -110,6 +118,7 @@ function nextTour() {
           <p>{{ summary }}</p>
         </div>
         <AppButton @click="step = 2">التالي</AppButton>
+        <AppButton variant="ghost" class="skip-link" @click="skipOnboarding">تخطي</AppButton>
       </section>
 
       <section v-else-if="step === 2" class="step">
@@ -131,6 +140,7 @@ function nextTour() {
         <div class="row-btns">
           <AppButton variant="ghost" @click="step = 1">رجوع</AppButton>
           <AppButton :disabled="selected.length < 1" @click="step = 3">التالي</AppButton>
+          <AppButton variant="ghost" class="skip-link" @click="skipOnboarding">تخطي</AppButton>
         </div>
       </section>
 
@@ -260,5 +270,11 @@ function nextTour() {
 
 .dot--on {
   background: var(--color-gold);
+}
+
+.skip-link {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: var(--text-body-sm);
 }
 </style>

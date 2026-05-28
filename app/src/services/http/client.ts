@@ -48,6 +48,7 @@ async function tryRefresh(base: string): Promise<StoredAuthPayload | null> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
+    // لا نُرسل refreshToken في الـ body — نعتمد على httpOnly cookie
     body: JSON.stringify({})
   });
   if (!res.ok) return null;
@@ -66,7 +67,9 @@ async function tryRefresh(base: string): Promise<StoredAuthPayload | null> {
 
 function needsCsrf(path: string, method: string): boolean {
   if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(method)) return false;
-  return path.startsWith('/api/v1/admin');
+  // مسارات المصادقة لا تحتاج CSRF — لا يوجد جلسة بعد
+  if (path.startsWith('/api/v1/auth/')) return false;
+  return path.startsWith('/api/v1/');
 }
 
 /**

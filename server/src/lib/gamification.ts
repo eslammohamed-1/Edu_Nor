@@ -88,19 +88,31 @@ export async function persistReconciledStreakIfStale(userId: string): Promise<vo
 }
 
 export async function reconcileAllUserStreaks(): Promise<number> {
-  const rows = await prisma.userStats.findMany({
-    select: { userId: true, currentStreak: true, lastStreakUtcDate: true }
-  });
   let n = 0;
-  for (const s of rows) {
-    const next = reconcileStreakAgainstNow(s);
-    if (next !== s.currentStreak) {
-      await prisma.userStats.update({
-        where: { userId: s.userId },
-        data: { currentStreak: next }
-      });
-      n += 1;
+  let cursor: string | undefined;
+  const BATCH = 100;
+
+  while (true) {
+    const rows = await prisma.userStats.findMany({
+      take: BATCH,
+      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+      orderBy: { id: 'asc' },
+      select: { id: true, userId: true, currentStreak: true, lastStreakUtcDate: true }
+    });
+    if (rows.length === 0) break;
+    cursor = rows[rows.length - 1].id;
+
+    for (const s of rows) {
+      const next = reconcileStreakAgainstNow(s);
+      if (next !== s.currentStreak) {
+        await prisma.userStats.update({
+          where: { userId: s.userId },
+          data: { currentStreak: next }
+        });
+        n += 1;
+      }
     }
+    if (rows.length < BATCH) break;
   }
   return n;
 }

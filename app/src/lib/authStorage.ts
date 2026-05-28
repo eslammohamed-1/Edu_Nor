@@ -40,6 +40,8 @@ export function writeStoredAuth(data: StoredAuthPayload | null, persistent = tru
     const mode: AuthStorageMode = persistent ? 'local' : 'session';
     other.removeItem(AUTH_STORAGE_KEY);
     localStorage.setItem(AUTH_STORAGE_MODE_KEY, mode);
+    // لا نُخزّن الـ accessToken بالكامل — نخزّن فقط ما يكفي لتجديد الجلسة
+    // الـ refreshToken يُرسل كـ httpOnly cookie من الخادم
     target.setItem(
       AUTH_STORAGE_KEY,
       JSON.stringify({
@@ -58,3 +60,4 @@ export function writeStoredAuth(data: StoredAuthPayload | null, persistent = tru
 export function currentAuthStorageMode(): AuthStorageMode {
   return localStorage.getItem(AUTH_STORAGE_MODE_KEY) === 'session' ? 'session' : 'local';
 }
+

@@ -23,6 +23,7 @@ import { meStatsRoutes } from './routes/me/stats.js';
 import { meOnboardingRoutes } from './routes/me/onboarding.js';
 import { meNotificationsRoutes } from './routes/me/notifications.js';
 import { meNotesRoutes } from './routes/me/notes.js';
+import { meProfileRoutes } from './routes/me/profile.js';
 import { certVerifyRoutes } from './routes/cert-verify.js';
 import { reconcileAllUserStreaks } from './lib/gamification.js';
 import { recordHttpMutationAudit } from './lib/audit.js';
@@ -66,7 +67,9 @@ await app.register(authPlugin, { jwtSecret: env.JWT_SECRET });
 
 app.addHook('preHandler', async (req, reply) => {
   const path = req.url.split('?')[0] ?? '';
-  if (!path.startsWith('/api/v1/admin')) return;
+  if (!path.startsWith('/api/v1/')) return;
+  // مسارات المصادقة لا تحتاج CSRF
+  if (path.startsWith('/api/v1/auth')) return;
   if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) return;
   const token = req.cookies?.csrf_token;
   const header = req.headers['x-csrf-token'];
@@ -143,6 +146,7 @@ await app.register(meStatsRoutes, { prefix: '/api/v1' });
 await app.register(meOnboardingRoutes, { prefix: '/api/v1' });
 await app.register(meNotificationsRoutes, { prefix: '/api/v1', env });
 await app.register(meNotesRoutes, { prefix: '/api/v1' });
+await app.register(meProfileRoutes, { prefix: '/api/v1' });
 await app.register(certVerifyRoutes, { prefix: '/api/v1' });
 await app.register(adminUsersRoutes, { prefix: '/api/v1/admin/users' });
 await app.register(adminCatalogContentRoutes, { prefix: '/api/v1/admin/catalog' });

@@ -77,15 +77,7 @@ export const useCurriculumStore = defineStore('curriculum', () => {
   }
 
   function findSubjectById(subjectId: string): SubjectInfo | undefined {
-    for (const stage of stagesCatalog.value) {
-      for (const grade of stage.grades) {
-        for (const term of grade.terms) {
-          const s = term.subjects.find((s) => s.id === subjectId);
-          if (s) return s;
-        }
-      }
-    }
-    return undefined;
+    return subjectIndex.value.get(subjectId);
   }
 
   function findLessonById(lessonId: string): {
@@ -96,17 +88,7 @@ export const useCurriculumStore = defineStore('curriculum', () => {
     stage: StageInfo;
   } | null {
     if (!lessonId) return null;
-    for (const stage of stagesCatalog.value) {
-      for (const grade of stage.grades) {
-        for (const term of grade.terms) {
-          for (const subject of term.subjects) {
-            const lesson = subject.lessons.find((l) => l.id === lessonId);
-            if (lesson) return { lesson, subject, term, grade, stage };
-          }
-        }
-      }
-    }
-    return null;
+    return lessonIndex.value.get(lessonId) ?? null;
   }
 
   function findSectionById(sectionId: string): {
@@ -115,19 +97,7 @@ export const useCurriculumStore = defineStore('curriculum', () => {
     subject: SubjectInfo;
   } | null {
     if (!sectionId) return null;
-    for (const stage of stagesCatalog.value) {
-      for (const grade of stage.grades) {
-        for (const term of grade.terms) {
-          for (const subject of term.subjects) {
-            for (const lesson of subject.lessons) {
-              const section = lesson.sections.find((s) => s.id === sectionId);
-              if (section) return { section, lesson, subject };
-            }
-          }
-        }
-      }
-    }
-    return null;
+    return sectionIndex.value.get(sectionId) ?? null;
   }
 
   // ── المواد حسب الصف والترم ──
@@ -138,16 +108,69 @@ export const useCurriculumStore = defineStore('curriculum', () => {
     return term?.subjects ?? [];
   }
 
+  // ── فهارس سريعة (O(1) بدلاً من O(n⁵)) ──
+  const lessonIndex = computed(() => {
+    const map = new Map<string, { lesson: LessonInfo; subject: SubjectInfo; term: TermInfo; grade: GradeInfo; stage: StageInfo }>();
+    for (const stage of stagesCatalog.value) {
+      for (const grade of stage.grades) {
+        for (const term of grade.terms) {
+          for (const subject of term.subjects) {
+            for (const lesson of subject.lessons) {
+              map.set(lesson.id, { lesson, subject, term, grade, stage });
+            }
+          }
+        }
+      }
+    }
+    return map;
+  });
+
+  const subjectIndex = computed(() => {
+    const map = new Map<string, SubjectInfo>();
+    for (const stage of stagesCatalog.value) {
+      for (const grade of stage.grades) {
+        for (const term of grade.terms) {
+          for (const subject of term.subjects) {
+            map.set(subject.id, subject);
+          }
+        }
+      }
+    }
+    return map;
+  });
+
+  const sectionIndex = computed(() => {
+    const map = new Map<string, { section: SectionInfo; lesson: LessonInfo; subject: SubjectInfo }>();
+    for (const stage of stagesCatalog.value) {
+      for (const grade of stage.grades) {
+        for (const term of grade.terms) {
+          for (const subject of term.subjects) {
+            for (const lesson of subject.lessons) {
+              for (const section of lesson.sections) {
+                map.set(section.id, { section, lesson, subject });
+              }
+            }
+          }
+        }
+      }
+    }
+    return map;
+  });
+
   // ── المواد حسب المستخدم (الصف + المسار) ──
-  function subjectsForUser(user: User | null): SubjectInfo[] {
+  function subjectsForUser(user: User | null, termOrder?: number): SubjectInfo[] {
     if (!user?.stage || !user?.grade) return [];
     const stage = findStageBySlug(user.stage);
     if (!stage) return [];
     const grade = stage.grades.find((g) => g.name === user.grade);
     if (!grade) return [];
-    // الترم الأول افتراضياً
-    const term = grade.terms.find((t) => t.order === 1);
-    return term?.subjects ?? [];
+    // لو تم تحديد ترم معين، أرجع مواده فقط
+    if (termOrder != null) {
+      const term = grade.terms.find((t) => t.order === termOrder);
+      return term?.subjects ?? [];
+    }
+    // بدون تحديد ترم → أرجع مواد كل الترمات
+    return grade.terms.flatMap((t) => t.subjects);
   }
 
   // ── Navigation ──

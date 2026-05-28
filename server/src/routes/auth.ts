@@ -186,7 +186,14 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
     }
   );
 
-  app.post('/forgot', async (req, reply) => {
+  app.post('/forgot', {
+    config: {
+      rateLimit: {
+        max: 5,
+        timeWindow: '1 hour'
+      }
+    }
+  }, async (req, reply) => {
     const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
     if (!parsed.success) {
       return reply.status(400).send({ error: 'بيانات غير صالحة' });
@@ -380,6 +387,12 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
   app.post(
     '/register',
     {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: '1 hour'
+        }
+      },
       schema: {
         body: {
           type: 'object',

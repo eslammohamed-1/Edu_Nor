@@ -8,8 +8,10 @@ import { useToast } from '@/composables/useToast';
 import { stageLabel, trackLabel } from '@/config/educationTracks';
 import type { Stage } from '@/types/course';
 import type { SecondaryTrack } from '@/types/auth';
+import { patchMyProfile, changeMyPassword } from '@/services/profileService';
+import { getApiBase } from '@/services/http/client';
 
-const { user, logout, isSuperAdmin } = useAuth();
+const { user, logout, isSuperAdmin, patchSessionUser } = useAuth();
 const toast = useToast();
 
 const form = reactive({
@@ -19,7 +21,14 @@ const form = reactive({
   grade: user.value?.grade ?? ''
 });
 
+const passwordForm = reactive({
+  currentPassword: '',
+  newPassword: '',
+  confirmNewPassword: ''
+});
+
 const isSaving = ref(false);
+const isChangingPassword = ref(false);
 
 const stageLine = computed(() => {
   if (!user.value?.stage) return null;
@@ -33,9 +42,48 @@ const stageLine = computed(() => {
 
 async function handleSave() {
   isSaving.value = true;
-  await new Promise((r) => setTimeout(r, 500));
-  isSaving.value = false;
-  toast.success('تم حفظ التغييرات');
+  try {
+    if (getApiBase()) {
+      const updatedUser = await patchMyProfile({
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        grade: form.grade.trim()
+      });
+      patchSessionUser(updatedUser);
+    }
+    toast.success('تم حفظ التغييرات');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'فشل حفظ التغييرات');
+  } finally {
+    isSaving.value = false;
+  }
+}
+
+async function handleChangePassword() {
+  if (passwordForm.newPassword !== passwordForm.confirmNewPassword) {
+    toast.error('كلمة المرور الجديدة غير متطابقة');
+    return;
+  }
+  if (passwordForm.newPassword.length < 10) {
+    toast.error('كلمة المرور الجديدة يجب أن تكون 10 أحرف على الأقل');
+    return;
+  }
+  isChangingPassword.value = true;
+  try {
+    await changeMyPassword({
+      currentPassword: passwordForm.currentPassword,
+      newPassword: passwordForm.newPassword,
+      confirmNewPassword: passwordForm.confirmNewPassword
+    });
+    toast.success('تم تغيير كلمة المرور بنجاح');
+    passwordForm.currentPassword = '';
+    passwordForm.newPassword = '';
+    passwordForm.confirmNewPassword = '';
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'فشل تغيير كلمة المرور');
+  } finally {
+    isChangingPassword.value = false;
+  }
 }
 
 async function handleLogout() {
@@ -71,7 +119,7 @@ async function handleLogout() {
           <h3 class="font-ar text-navy card-title">المعلومات الشخصية</h3>
           <form class="settings-form" @submit.prevent="handleSave">
             <AppInput v-model="form.name" label="الاسم الكامل" required />
-            <AppInput v-model="form.email" label="البريد الإلكتروني" type="email" required />
+            <AppInput v-model="form.email" label="البريد الإلكتروني" type="email" required disabled />
             <AppInput
               v-model="form.phone"
               label="رقم التليفون"
@@ -82,6 +130,39 @@ async function handleLogout() {
             <AppInput v-model="form.grade" label="الصف الدراسي" />
             <div class="form-actions">
               <AppButton type="submit" :loading="isSaving">حفظ التغييرات</AppButton>
+            </div>
+          </form>
+        </section>
+
+        <section class="settings-card">
+          <h3 class="font-ar text-navy card-title">تغيير كلمة المرور</h3>
+          <form class="settings-form" @submit.prevent="handleChangePassword">
+            <AppInput
+              v-model="passwordForm.currentPassword"
+              label="كلمة المرور الحالية"
+              type="password"
+              required
+            />
+            <AppInput
+              v-model="passwordForm.newPassword"
+              label="كلمة المرور الجديدة"
+              type="password"
+              required
+            />
+            <AppInput
+              v-model="passwordForm.confirmNewPassword"
+              label="تأكيد كلمة المرور الجديدة"
+              type="password"
+              required
+            />
+            <p class="font-ar text-secondary text-body-sm password-hint">
+              يجب أن تكون 10 أحرف على الأقل وتتضمن حروف وأرقام.
+            </p>
+            <div class="form-actions">
+              <AppButton type="submit" :loading="isChangingPassword" variant="secondary">
+                <AppIcon name="Lock" :size="16" />
+                <span style="margin-inline-start: 6px">تغيير كلمة المرور</span>
+              </AppButton>
             </div>
           </form>
         </section>
@@ -197,6 +278,10 @@ async function handleLogout() {
   display: flex;
   justify-content: flex-end;
   margin-top: var(--space-xs);
+}
+
+.password-hint {
+  margin-top: calc(-1 * var(--space-xs));
 }
 
 .danger-row {

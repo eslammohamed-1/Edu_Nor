@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { LessonInfo } from '@/types/course';
 import { useAuth } from '@/composables/useAuth';
@@ -11,6 +11,8 @@ import ProfileCard from '@/components/dashboard/ProfileCard.vue';
 import NextLessonWidget from '@/components/student/NextLessonWidget.vue';
 import StreakWidget from '@/components/student/StreakWidget.vue';
 import BadgesGrid from '@/components/student/BadgesGrid.vue';
+import { getApiBase } from '@/services/http/client';
+import { fetchMyLessonProgress } from '@/services/lessonProgressService';
 
 const { user } = useAuth();
 const curriculum = useCurriculumStore();
@@ -22,6 +24,37 @@ const mySubjects = computed(() => {
 });
 
 const totalLessonsCompleted = computed(() => curriculum.completedLessons.size);
+
+/** ساعات التعلم الحقيقية من الخادم (مجموع watchedSeconds) */
+const realLearningMinutes = ref<number | null>(null);
+
+onMounted(async () => {
+  if (!getApiBase()) return;
+  try {
+    const items = await fetchMyLessonProgress();
+    const totalSeconds = items.reduce((sum, i) => sum + (i.watchedSeconds ?? 0), 0);
+    realLearningMinutes.value = Math.round(totalSeconds / 60);
+  } catch {
+    /* وضع عدم اتصال — نستخدم التقدير */
+  }
+});
+
+/** ساعات التعلم: حقيقية من الخادم أو تقديرية من مدة الدروس المكتملة */
+const learningHoursDisplay = computed(() => {
+  if (realLearningMinutes.value !== null) {
+    return Math.round(realLearningMinutes.value / 60);
+  }
+  // تقدير من مدة الدروس المكتملة فعلاً (دقائق المحتوى)
+  let totalMinutes = 0;
+  for (const subj of mySubjects.value) {
+    for (const lesson of subj.lessons) {
+      if (curriculum.isLessonComplete(lesson.id)) {
+        totalMinutes += lesson.duration;
+      }
+    }
+  }
+  return Math.round(totalMinutes / 60);
+});
 
 const stats = computed(() => [
   {
@@ -38,7 +71,7 @@ const stats = computed(() => [
   },
   {
     label: 'ساعات تعلم',
-    value: Math.round(totalLessonsCompleted.value * 0.4),
+    value: learningHoursDisplay.value,
     icon: 'Clock',
     color: 'var(--color-teal)'
   },
