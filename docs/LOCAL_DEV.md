@@ -39,6 +39,33 @@ The example file includes local MVP defaults:
 
 ---
 
+## Data modes
+
+The frontend runs in one of two data modes, determined at build/dev time by `VITE_API_BASE_URL`:
+
+### API mode
+
+Used when `VITE_API_BASE_URL` is set (e.g. `http://localhost:3001` in `app/.env.local`).
+
+- The app calls the Fastify backend for auth, admin, and learning flows that support the API.
+- **Required for real local MVP testing** and any production-like validation.
+- No demo banner is shown.
+
+### Demo mode
+
+Used when `VITE_API_BASE_URL` is missing or empty.
+
+- The app may use fixtures and `localStorage` for demo behavior.
+- A banner is shown at the top of the app:
+
+  **«وضع تجريبي — البيانات محلية ولن يتم حفظها على الخادم»**
+
+- Do **not** use demo mode to validate production behavior, admin persistence, or student progress accuracy.
+
+Implementation: `app/src/lib/dataMode.ts` (`getDataMode()`, `isApiMode()`, `isDemoMode()`).
+
+---
+
 ## Path A — Native local MVP (recommended for development)
 
 ### 1. Prepare dependencies (one command)

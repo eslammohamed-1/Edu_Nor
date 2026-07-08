@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { User, UserRole } from '@/types/auth';
 import { audit } from '@/lib/audit';
-import { getApiBase } from '@/services/http/client';
+import { isApiMode } from '@/lib/dataMode';
 import {
   type AdminUser,
   fetchAdminUsers,
@@ -36,29 +36,35 @@ function writeStorage(list: AdminUser[]) {
 }
 
 export const useAdminUsersStore = defineStore('adminUsers', () => {
-  const apiEnabled = !!getApiBase();
-  const users = ref<AdminUser[]>(apiEnabled ? [] : readStorage());
+  const users = ref<AdminUser[]>(isApiMode() ? [] : readStorage());
   const loading = ref(false);
+  const error = ref<string | null>(null);
 
   const totalUsers = computed(() => users.value.length);
   const activeUsers = computed(() => users.value.filter(u => !u.banned).length);
 
   function saveLocalSnapshot() {
-    if (getApiBase()) return;
+    if (isApiMode()) return;
     writeStorage(users.value);
   }
 
   async function fetchUsers(): Promise<void> {
-    if (!getApiBase()) {
+    if (!isApiMode()) {
       users.value = readStorage();
+      error.value = null;
       return;
     }
     loading.value = true;
+    error.value = null;
     try {
       const list = await fetchAdminUsers();
-      users.value = list ?? [];
+      if (list === null) {
+        error.value = 'تعذّر تحميل المستخدمين من الخادم';
+        return;
+      }
+      users.value = list;
     } catch {
-      users.value = [];
+      error.value = 'تعذّر تحميل المستخدمين من الخادم';
     } finally {
       loading.value = false;
     }
@@ -67,10 +73,10 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
   async function createUser(
     payload: Partial<AdminUser> & { password?: string }
   ): Promise<AdminUser | undefined> {
-    if (getApiBase()) {
+    if (isApiMode()) {
       const pwd = payload.password?.trim();
       if (!pwd || pwd.length < 8) {
-        console.warn('كلمة المرور مطلوبة (٨ أحرف على الأقل) لمستخدم API');
+        error.value = 'كلمة المرور مطلوبة (٨ أحرف على الأقل)';
         return undefined;
       }
       const body: Record<string, unknown> = {
@@ -87,7 +93,10 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
       if (payload.permissions?.length) body.permissions = payload.permissions;
 
       const dataUser = await postAdminUser(body);
-      if (!dataUser) return undefined;
+      if (!dataUser) {
+        error.value = 'تعذّر إنشاء المستخدم';
+        return undefined;
+      }
       audit('user.create', { type: 'user', id: dataUser.id, label: dataUser.name });
       await fetchUsers();
       return dataUser;
@@ -108,7 +117,7 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
   }
 
   async function updateUser(id: string, updates: Partial<AdminUser> & { password?: string }) {
-    if (getApiBase()) {
+    if (isApiMode()) {
       const body: Record<string, unknown> = {};
       if (updates.name !== undefined) body.name = updates.name;
       if (updates.email !== undefined) body.email = updates.email;
@@ -122,7 +131,10 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
       if (updates.permissions !== undefined) body.permissions = updates.permissions;
 
       const ok = await patchAdminUser(id, body);
-      if (!ok) return;
+      if (!ok) {
+        error.value = 'تعذّر تحديث المستخدم';
+        return;
+      }
       const row = users.value.find(u => u.id === id);
       audit('user.update', { type: 'user', id, label: row?.name ?? id });
       await fetchUsers();
@@ -137,10 +149,13 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
   }
 
   async function deleteUser(id: string) {
-    if (getApiBase()) {
+    if (isApiMode()) {
       const row = users.value.find(u => u.id === id);
       const ok = await deleteAdminUser(id);
-      if (!ok) return;
+      if (!ok) {
+        error.value = 'تعذّر حذف المستخدم';
+        return;
+      }
       audit('user.delete', { type: 'user', id, label: row?.name });
       await fetchUsers();
       return;
@@ -153,7 +168,7 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
   }
 
   async function changeRole(id: string, role: UserRole) {
-    if (!getApiBase()) {
+    if (!isApiMode()) {
       const idx = users.value.findIndex(u => u.id === id);
       if (idx === -1) return;
       users.value[idx].role = role;
@@ -163,13 +178,16 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
     }
     const row = users.value.find(u => u.id === id);
     const ok = await patchAdminUserRole(id, role);
-    if (!ok) return;
+    if (!ok) {
+      error.value = 'تعذّر تغيير الدور';
+      return;
+    }
     audit('user.roleChange', { type: 'user', id, label: row?.name ?? id }, { role });
     await fetchUsers();
   }
 
   async function updatePermissions(id: string, permissions: string[]) {
-    if (!getApiBase()) {
+    if (!isApiMode()) {
       const idx = users.value.findIndex(u => u.id === id);
       if (idx === -1) return;
       users.value[idx].permissions = permissions;
@@ -179,7 +197,10 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
     }
     const row = users.value.find(u => u.id === id);
     const ok = await patchAdminUserPermissions(id, permissions);
-    if (!ok) return;
+    if (!ok) {
+      error.value = 'تعذّر تحديث الصلاحيات';
+      return;
+    }
     audit('user.permissionsUpdate', { type: 'user', id, label: row?.name ?? id });
     await fetchUsers();
   }
@@ -189,14 +210,17 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
     if (idx === -1) return;
     const row = users.value[idx];
     const banned = !row.banned;
-    if (!getApiBase()) {
+    if (!isApiMode()) {
       users.value[idx] = { ...row, banned };
       saveLocalSnapshot();
       audit(banned ? 'user.ban' : 'user.unban', { type: 'user', id, label: row.name });
       return;
     }
     const ok = await patchAdminUserBanned(id, banned);
-    if (!ok) return;
+    if (!ok) {
+      error.value = banned ? 'تعذّر حظر المستخدم' : 'تعذّر رفع الحظر';
+      return;
+    }
     audit(banned ? 'user.ban' : 'user.unban', { type: 'user', id, label: row.name });
     await fetchUsers();
   }
@@ -204,11 +228,14 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
   async function resetPassword(id: string): Promise<string | undefined> {
     const row = users.value.find(u => u.id === id);
     audit('user.resetPassword', { type: 'user', id, label: row?.name });
-    if (!getApiBase()) return undefined;
+    if (!isApiMode()) return undefined;
 
     const temp = `Tmp_${Math.random().toString(36).slice(2, 10)}Aa1`;
     const ok = await patchAdminUserPassword(id, temp);
-    if (!ok) return undefined;
+    if (!ok) {
+      error.value = 'تعذّر إعادة تعيين كلمة المرور';
+      return undefined;
+    }
     await fetchUsers();
     return temp;
   }
@@ -217,9 +244,14 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
     return users.value.find(u => u.id === id);
   }
 
+  function clearError() {
+    error.value = null;
+  }
+
   return {
     users,
     loading,
+    error,
     totalUsers,
     activeUsers,
     fetchUsers,
@@ -230,6 +262,7 @@ export const useAdminUsersStore = defineStore('adminUsers', () => {
     updatePermissions,
     toggleBan,
     resetPassword,
-    getById
+    getById,
+    clearError
   };
 });

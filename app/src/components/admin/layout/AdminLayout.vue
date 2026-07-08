@@ -4,7 +4,7 @@ import { RouterView } from 'vue-router';
 import AdminSidebar from './AdminSidebar.vue';
 import AdminTopbar from './AdminTopbar.vue';
 import AdminBreadcrumbs from './AdminBreadcrumbs.vue';
-import { getApiBase } from '@/services/http/client';
+import { isApiMode } from '@/lib/dataMode';
 import { useAdminUsersStore } from '@/stores/admin/adminUsers';
 import { useAdminContentStore } from '@/stores/admin/adminContent';
 import { useAdminQuizzesStore } from '@/stores/admin/adminQuizzes';
@@ -15,12 +15,12 @@ import { useAdminSessionsStore } from '@/stores/admin/adminSessions';
 const sidebarRef = ref<InstanceType<typeof AdminSidebar>>();
 
 onMounted(() => {
-  if (!getApiBase()) return;
+  if (!isApiMode()) return;
   void useAdminUsersStore().fetchUsers();
+  void useAdminAuditStore().fetchLogs();
   void useAdminContentStore().fetchContent();
   void useAdminQuizzesStore().fetchQuizzes();
   void useAdminSettingsStore().fetchSettings();
-  void useAdminAuditStore().fetchLogs();
   void useAdminSessionsStore().fetchSessions();
 });
 

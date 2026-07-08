@@ -3,8 +3,8 @@ import { ref, computed } from 'vue';
 import type { Quiz } from '@/types/quiz';
 import { quizzes as seedQuizzes } from '@/fixtures/demo-catalog/quizzes';
 import { audit } from '@/lib/audit';
+import { isApiMode } from '@/lib/dataMode';
 import { fetchAdminSnapshot, saveAdminSnapshot } from '@/services/adminSystemService';
-import { getApiBase } from '@/services/http/client';
 
 const STORAGE_KEY = 'edunor.admin.quizzes';
 
@@ -17,11 +17,7 @@ interface AdminQuiz extends Quiz {
   updatedAt: string;
 }
 
-function readStorage(): AdminQuiz[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as AdminQuiz[];
-  } catch {}
+function seedFromFixtures(): AdminQuiz[] {
   return seedQuizzes.map(q => ({
     ...q,
     status: 'published' as QuizStatus,
@@ -30,35 +26,59 @@ function readStorage(): AdminQuiz[] {
   }));
 }
 
+function readStorage(): AdminQuiz[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as AdminQuiz[];
+  } catch {}
+  return seedFromFixtures();
+}
+
 function writeStorage(quizzes: AdminQuiz[]) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(quizzes));
 }
 
 export const useAdminQuizzesStore = defineStore('adminQuizzes', () => {
-  const quizzes = ref<AdminQuiz[]>(readStorage());
+  const quizzes = ref<AdminQuiz[]>(isApiMode() ? [] : readStorage());
   const loading = ref(false);
+  const error = ref<string | null>(null);
 
   const publishedQuizzes = computed(() => quizzes.value.filter(q => q.status === 'published'));
   const totalQuizzes = computed(() => quizzes.value.length);
 
   async function fetchQuizzes() {
-    if (!getApiBase()) {
+    if (!isApiMode()) {
       quizzes.value = readStorage();
+      error.value = null;
       return;
     }
     loading.value = true;
+    error.value = null;
     try {
       const remote = await fetchAdminSnapshot<AdminQuiz[]>('quizzes');
-      if (remote) quizzes.value = remote;
-      else await saveAdminSnapshot('quizzes', quizzes.value);
+      if (remote !== null) {
+        quizzes.value = remote;
+        return;
+      }
+      const saved = await saveAdminSnapshot('quizzes', quizzes.value);
+      if (!saved) {
+        error.value = 'تعذّر تحميل الاختبارات من الخادم';
+      }
+    } catch {
+      error.value = 'تعذّر تحميل الاختبارات من الخادم';
     } finally {
       loading.value = false;
     }
   }
 
   function save() {
-    if (!getApiBase()) writeStorage(quizzes.value);
-    else void saveAdminSnapshot('quizzes', quizzes.value);
+    if (isApiMode()) {
+      void saveAdminSnapshot('quizzes', quizzes.value).then((ok) => {
+        if (!ok) error.value = 'تعذّر حفظ الاختبارات على الخادم';
+      });
+      return;
+    }
+    writeStorage(quizzes.value);
   }
 
   function createQuiz(payload: Partial<AdminQuiz>): AdminQuiz {
@@ -127,8 +147,13 @@ export const useAdminQuizzesStore = defineStore('adminQuizzes', () => {
     return quizzes.value.find(q => q.id === id);
   }
 
+  function clearError() {
+    error.value = null;
+  }
+
   return {
-    quizzes, loading, publishedQuizzes, totalQuizzes, fetchQuizzes,
-    createQuiz, updateQuiz, deleteQuiz, duplicateQuiz, archiveQuiz, publishQuiz, getById
+    quizzes, loading, error, publishedQuizzes, totalQuizzes, fetchQuizzes,
+    createQuiz, updateQuiz, deleteQuiz, duplicateQuiz, archiveQuiz, publishQuiz, getById,
+    clearError
   };
 });

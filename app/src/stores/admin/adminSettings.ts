@@ -2,8 +2,8 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { audit } from '@/lib/audit';
 import type { PasswordPolicy } from '@/lib/passwordPolicy';
+import { isApiMode } from '@/lib/dataMode';
 import { fetchAdminSnapshot, saveAdminSnapshot } from '@/services/adminSystemService';
-import { getApiBase } from '@/services/http/client';
 
 const STORAGE_KEY = 'edunor.admin.settings';
 
@@ -127,23 +127,46 @@ function readStorage(): PlatformSettings {
 }
 
 export const useAdminSettingsStore = defineStore('adminSettings', () => {
-  const settings = ref<PlatformSettings>(readStorage());
+  const settings = ref<PlatformSettings>(isApiMode() ? { ...defaults } : readStorage());
+  const loading = ref(false);
+  const error = ref<string | null>(null);
 
   function save() {
-    if (!getApiBase()) localStorage.setItem(STORAGE_KEY, JSON.stringify(settings.value));
-    else void saveAdminSnapshot('settings', settings.value);
+    if (isApiMode()) {
+      void saveAdminSnapshot('settings', settings.value).then((ok) => {
+        if (!ok) error.value = 'تعذّر حفظ الإعدادات على الخادم';
+      });
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings.value));
   }
 
   async function fetchSettings() {
-    if (!getApiBase()) {
+    if (!isApiMode()) {
       settings.value = readStorage();
+      error.value = null;
       applyBranding();
       return;
     }
-    const remote = await fetchAdminSnapshot<Partial<PlatformSettings>>('settings');
-    if (remote) settings.value = mergeSettings(remote);
-    else await saveAdminSnapshot('settings', settings.value);
-    applyBranding();
+    loading.value = true;
+    error.value = null;
+    try {
+      const remote = await fetchAdminSnapshot<Partial<PlatformSettings>>('settings');
+      if (remote !== null) {
+        settings.value = mergeSettings(remote);
+        applyBranding();
+        return;
+      }
+      const saved = await saveAdminSnapshot('settings', settings.value);
+      if (!saved) {
+        error.value = 'تعذّر تحميل الإعدادات من الخادم';
+      }
+      applyBranding();
+    } catch {
+      error.value = 'تعذّر تحميل الإعدادات من الخادم';
+    } finally {
+      loading.value = false;
+    }
   }
 
   function update<K extends keyof PlatformSettings>(
@@ -187,5 +210,9 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
     void fetchSettings();
   }
 
-  return { settings, update, reset, init, fetchSettings };
+  function clearError() {
+    error.value = null;
+  }
+
+  return { settings, loading, error, update, reset, init, fetchSettings, applyBranding, clearError };
 });

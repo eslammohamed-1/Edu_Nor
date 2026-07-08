@@ -1,3 +1,4 @@
+import { isApiMode } from '@/lib/dataMode';
 import { useAdminAuditStore } from '@/stores/admin/adminAudit';
 import { useAuthStore } from '@/stores/auth';
 import type { UserRole } from '@/types/auth';
@@ -7,6 +8,8 @@ export function audit(
   target?: { type: string; id: string; label?: string },
   meta?: Record<string, unknown>
 ) {
+  if (isApiMode()) return;
+
   try {
     const authStore = useAuthStore();
     const auditStore = useAdminAuditStore();
@@ -33,6 +36,8 @@ export function auditGuest(
   actor: { id: string; name: string; role: UserRole },
   meta?: Record<string, unknown>
 ) {
+  if (isApiMode()) return;
+
   try {
     const auditStore = useAdminAuditStore();
     auditStore.log({

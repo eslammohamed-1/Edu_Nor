@@ -2,8 +2,8 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { SubjectInfo, LessonInfo } from '@/types/course';
 import { audit } from '@/lib/audit';
+import { isApiMode } from '@/lib/dataMode';
 import { fetchAdminSnapshot, saveAdminSnapshot } from '@/services/adminSystemService';
-import { getApiBase } from '@/services/http/client';
 import curriculumData from '@/fixtures/demo-catalog/generated/curriculum.json';
 
 const STORAGE_KEY = 'edunor.admin.content';
@@ -22,13 +22,9 @@ interface ContentStore {
   lessons: AdminLesson[];
 }
 
-function readStorage(): ContentStore {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as ContentStore;
-  } catch {}
+const EMPTY_CONTENT: ContentStore = { subjects: [], lessons: [] };
 
-  // Seed from curriculum data
+function seedFromFixtures(): ContentStore {
   const subjects: AdminSubject[] = [];
   const lessons: AdminLesson[] = [];
 
@@ -52,13 +48,23 @@ function readStorage(): ContentStore {
   return { subjects, lessons };
 }
 
+function readStorage(): ContentStore {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as ContentStore;
+  } catch {}
+
+  return seedFromFixtures();
+}
+
 function writeStorage(data: ContentStore) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
 export const useAdminContentStore = defineStore('adminContent', () => {
-  const data = ref<ContentStore>(readStorage());
+  const data = ref<ContentStore>(isApiMode() ? EMPTY_CONTENT : readStorage());
   const loading = ref(false);
+  const error = ref<string | null>(null);
 
   const subjects = computed(() => data.value.subjects);
   const lessons = computed(() => data.value.lessons);
@@ -67,23 +73,38 @@ export const useAdminContentStore = defineStore('adminContent', () => {
   const publishedCourses = computed(() => data.value.lessons.filter((l) => l.published));
 
   async function fetchContent() {
-    if (!getApiBase()) {
+    if (!isApiMode()) {
       data.value = readStorage();
+      error.value = null;
       return;
     }
     loading.value = true;
+    error.value = null;
     try {
       const remote = await fetchAdminSnapshot<ContentStore>('content');
-      if (remote) data.value = remote;
-      else await saveAdminSnapshot('content', data.value);
+      if (remote !== null) {
+        data.value = remote;
+        return;
+      }
+      const saved = await saveAdminSnapshot('content', data.value);
+      if (!saved) {
+        error.value = 'تعذّر تحميل المحتوى من الخادم';
+      }
+    } catch {
+      error.value = 'تعذّر تحميل المحتوى من الخادم';
     } finally {
       loading.value = false;
     }
   }
 
   function save() {
-    if (!getApiBase()) writeStorage(data.value);
-    else void saveAdminSnapshot('content', data.value);
+    if (isApiMode()) {
+      void saveAdminSnapshot('content', data.value).then((ok) => {
+        if (!ok) error.value = 'تعذّر حفظ المحتوى على الخادم';
+      });
+      return;
+    }
+    writeStorage(data.value);
   }
 
   // ---- Subjects ----
@@ -166,15 +187,21 @@ export const useAdminContentStore = defineStore('adminContent', () => {
     return data.value.lessons.filter(l => l.subjectId === subjectId);
   }
 
+  function clearError() {
+    error.value = null;
+  }
+
   return {
     subjects,
     lessons,
     courses,
     publishedCourses,
     loading,
+    error,
     fetchContent,
     createSubject, updateSubject, deleteSubject, reorderSubjects,
     createLesson, updateLesson, deleteLesson, publishLesson,
-    lessonsBySubject
+    lessonsBySubject,
+    clearError
   };
 });

@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useQuizStore } from '@/stores/quiz';
 import { useCurriculumStore } from '@/stores/curriculum';
 import AppIcon from '@/components/common/AppIcon.vue';
+import ApiModeBanner from '@/components/common/ApiModeBanner.vue';
 import { ensureCsrfToken, useRemoteApi } from '@/services/http/client';
 
 const route = useRoute();
@@ -36,6 +37,7 @@ const showMaintenance = computed(() => maintenanceMode.value && !isSuperAdmin.va
 
 <template>
   <AppToast />
+  <ApiModeBanner />
   <!-- Maintenance mode overlay for non-super-admins -->
   <div v-if="showMaintenance" class="maintenance-overlay">
     <div class="maintenance-card">
