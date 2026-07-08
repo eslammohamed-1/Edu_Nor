@@ -11,7 +11,7 @@ import {
   type StoredAuthPayload
 } from '@/lib/authStorage';
 import { apiLogoutRefresh, getApiBase } from '@/services/http/client';
-import { loginRemote, registerRemote, verifyTwoFactorRemote } from '@/services/authService';
+import { loginRemote, registerRemote, verifyTwoFactorRemote, fetchCurrentUserRemote } from '@/services/authService';
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -218,6 +218,16 @@ export const useAuthStore = defineStore('auth', () => {
     error.value = null;
   }
 
+  /** يحدّث بيانات المستخدم من الخادم (مثل بعد تأكيد البريد) */
+  async function refreshSession(): Promise<boolean> {
+    if (!getApiBase()) return !!user.value;
+    if (!token.value) return false;
+    const nextUser = await fetchCurrentUserRemote();
+    if (!nextUser) return false;
+    patchSessionUser(nextUser);
+    return true;
+  }
+
   return {
     user,
     token,
@@ -232,6 +242,7 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     logout,
     clearError,
-    patchSessionUser
+    patchSessionUser,
+    refreshSession
   };
 });

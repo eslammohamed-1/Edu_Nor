@@ -1,6 +1,6 @@
 import type { User, LoginPayload, RegisterPayload } from '@/types/auth';
 import type { StoredAuthPayload } from '@/lib/authStorage';
-import { getApiBase } from '@/services/http/client';
+import { apiFetch, getApiBase } from '@/services/http/client';
 
 function parseJson(raw: string): Record<string, unknown> {
   try {
@@ -120,4 +120,17 @@ export async function registerRemote(payload: RegisterPayload): Promise<RemoteAu
     user,
     token: accessToken
   };
+}
+
+/** يجلب المستخدم الحالي من الخادم — يتطلب جلسة Bearer صالحة */
+export async function fetchCurrentUserRemote(): Promise<User | null> {
+  if (!getApiBase()) return null;
+  try {
+    const res = await apiFetch('/api/v1/auth/me');
+    if (!res.ok) return null;
+    const data = (await res.json()) as { user?: User };
+    return data.user ?? null;
+  } catch {
+    return null;
+  }
 }
