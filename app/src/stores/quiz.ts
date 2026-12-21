@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import type { Quiz, QuizAnswer, QuizAttempt } from '@/types/quiz';
+import type { AnyQuestion, Quiz, QuizAnswer, QuizAttempt } from '@/types/quiz';
 import { quizzes as seedQuizzes } from '@/fixtures/demo-catalog/quizzes';
 import { mergeQuizzesWithQuestionBank } from '@/lib/mergeQuizQuestionBank';
 import { readStoredAuth } from '@/lib/authStorage';
@@ -8,9 +8,14 @@ import { fetchPublicQuestionsBank } from '@/services/questionsBankService';
 import { getApiBase } from '@/services/http/client';
 import { fetchPublicQuizzes } from '@/services/quizzesService';
 import {
+  checkPracticeAnswer,
   saveQuizAttemptAnswer,
   startQuizAttempt,
-  submitQuizAttempt
+  submitQuizAttempt,
+  updateAttemptFlags,
+  type AttemptMode,
+  type DynamicAttemptFilters,
+  type SubmitQuizAttemptResultItem
 } from '@/services/quizAttemptsService';
 import { gradeAnswer } from '@/lib/quizGrade';
 
@@ -49,8 +54,14 @@ export const useQuizStore = defineStore('quiz', () => {
   const answers = ref<Record<string, string | null>>({});
   const startedAt = ref<string | null>(null);
   const submitted = ref(false);
-  /** محاولة نشطة على الخادم (U3) — فارغة في الوضع المحلي فقط. */
+  /** محاولة نشطة على الخادم (U3 / Phase 1–2) — فارغة في الوضع المحلي فقط. */
   const currentAttemptId = ref<string | null>(null);
+  const attemptMode = ref<AttemptMode>('exam');
+  const attemptExpiresAt = ref<string | null>(null);
+  const flaggedQuestionIds = ref<Set<string>>(new Set());
+  const checkedQuestionIds = ref<Set<string>>(new Set());
+  const lastSubmitResults = ref<SubmitQuizAttemptResultItem[]>([]);
+  const lastDynamicFilters = ref<DynamicAttemptFilters | null>(null);
 
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const SAVE_DEBOUNCE_MS = 450;
@@ -69,26 +80,75 @@ export const useQuizStore = defineStore('quiz', () => {
     return Object.values(answers.value).filter((v) => v !== null && v !== undefined).length;
   });
 
-  async function startQuiz(quizId: string): Promise<boolean> {
-    const quiz = findQuizById(quizId);
-    if (!quiz) return false;
-    currentQuiz.value = quiz;
-    currentIndex.value = 0;
-    answers.value = {};
-    quiz.questions.forEach((q) => (answers.value[q.id] = null));
-    submitted.value = false;
-    currentAttemptId.value = null;
+  function isFlagged(questionId: string): boolean {
+    return flaggedQuestionIds.value.has(questionId);
+  }
+
+  function isQuestionChecked(questionId: string): boolean {
+    return checkedQuestionIds.value.has(questionId);
+  }
+
+  function toggleFlag(questionId: string): void {
+    const next = new Set(flaggedQuestionIds.value);
+    if (next.has(questionId)) next.delete(questionId);
+    else next.add(questionId);
+    flaggedQuestionIds.value = next;
+
+    const aid = currentAttemptId.value;
+    if (aid && canSyncQuizAttempts()) {
+      void updateAttemptFlags(aid, [...next]).catch(() => {
+        /* ignore offline flag sync failures */
+      });
+    }
+  }
+
+  function clearPendingTimers() {
     for (const t of saveTimers.values()) clearTimeout(t);
     saveTimers.clear();
+  }
+
+  function initSessionState(quiz: Quiz, mode: AttemptMode) {
+    currentQuiz.value = { ...quiz, questions: [...quiz.questions] };
+    currentIndex.value = 0;
+    const nextAnswers: Record<string, string | null> = {};
+    quiz.questions.forEach((q) => (nextAnswers[q.id] = null));
+    answers.value = nextAnswers;
+    submitted.value = false;
+    currentAttemptId.value = null;
+    attemptMode.value = mode;
+    attemptExpiresAt.value = null;
+    flaggedQuestionIds.value = new Set();
+    checkedQuestionIds.value = new Set();
+    lastSubmitResults.value = [];
+    clearPendingTimers();
+  }
+
+  async function startQuiz(quizId: string, mode: AttemptMode = 'exam'): Promise<boolean> {
+    const quiz = findQuizById(quizId);
+    if (!quiz) return false;
+    lastDynamicFilters.value = null;
+    initSessionState(quiz, mode);
 
     if (canSyncQuizAttempts()) {
       try {
-        const remote = await startQuizAttempt(quizId);
+        const remote = await startQuizAttempt({ quizId, mode });
         currentAttemptId.value = remote.attemptId;
         startedAt.value = remote.startedAt;
+        attemptMode.value = remote.mode ?? mode;
+        attemptExpiresAt.value = remote.expiresAt ?? null;
+        if (remote.questions && remote.questions.length > 0 && currentQuiz.value) {
+          currentQuiz.value = {
+            ...currentQuiz.value,
+            questions: remote.questions
+          };
+          const nextAnswers: Record<string, string | null> = {};
+          for (const q of remote.questions) nextAnswers[q.id] = null;
+          answers.value = nextAnswers;
+        }
         return true;
       } catch {
         currentAttemptId.value = null;
+        attemptExpiresAt.value = null;
         startedAt.value = new Date().toISOString();
         return true;
       }
@@ -96,6 +156,155 @@ export const useQuizStore = defineStore('quiz', () => {
 
     startedAt.value = new Date().toISOString();
     return true;
+  }
+
+  async function startDynamicSession(params: {
+    mode: AttemptMode;
+    filters: DynamicAttemptFilters;
+    title?: string;
+  }): Promise<{ ok: boolean; error?: string; paywallCode?: string; paywallNotice?: string }> {
+    const title =
+      params.title ??
+      params.filters.title ??
+      (params.mode === 'practice' ? 'جلسة تدريب مخصّصة' : 'اختبار مخصّص');
+    const desiredCount = Math.max(1, params.filters.count ?? 10);
+    lastDynamicFilters.value = { ...params.filters, title };
+
+    if (canSyncQuizAttempts()) {
+      try {
+        const remote = await startQuizAttempt({
+          mode: params.mode,
+          filters: { ...params.filters, title }
+        });
+        const questions = remote.questions ?? [];
+        if (!questions.length) {
+          return { ok: false, error: 'لا توجد أسئلة مطابقة للفلتر المحدد' };
+        }
+        const quiz: Quiz = {
+          id: `dynamic_${remote.attemptId}`,
+          title: remote.title || title,
+          description: '',
+          subjectId: params.filters.subjectId ?? '',
+          grade: params.filters.grade ?? '',
+          duration: remote.duration ?? params.filters.duration ?? Math.max(5, Math.ceil(questions.length * 1.5)),
+          passingScore: remote.passingScore ?? 60,
+          questions
+        };
+        initSessionState(quiz, remote.mode ?? params.mode);
+        currentAttemptId.value = remote.attemptId;
+        startedAt.value = remote.startedAt;
+        attemptExpiresAt.value = remote.expiresAt ?? null;
+        return { ok: true, paywallNotice: remote.paywallNotice };
+      } catch (err) {
+        const paywallCode =
+          err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+            ? err.code
+            : undefined;
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'تعذّر بدء الجلسة من الخادم',
+          paywallCode
+        };
+      }
+    }
+
+    // Offline / guest demo fallback from local quiz catalog
+    const allQuestions: AnyQuestion[] = quizCatalog.value.flatMap((qz) =>
+      qz.questions.map((q) => ({
+        ...q,
+        subjectId: q.subjectId ?? qz.subjectId
+      }))
+    );
+    let pool = allQuestions;
+    if (params.filters.subjectId) {
+      const bySubj = pool.filter((q) => q.subjectId === params.filters.subjectId);
+      if (bySubj.length > 0) pool = bySubj;
+    }
+    if (params.filters.difficulty) {
+      const byDiff = pool.filter((q) => q.difficulty === params.filters.difficulty);
+      if (byDiff.length > 0) pool = byDiff;
+    }
+    const picked = pool.slice(0, desiredCount);
+    if (!picked.length) {
+      return { ok: false, error: 'لا توجد أسئلة متاحة حالياً في الوضع التجريبي' };
+    }
+
+    const demoQuiz: Quiz = {
+      id: `dynamic_local_${Date.now()}`,
+      title,
+      description: 'جلسة تدريبية من بنك الأسئلة التجريبي',
+      subjectId: params.filters.subjectId ?? '',
+      grade: params.filters.grade ?? '',
+      duration: params.filters.duration ?? Math.max(5, Math.ceil(picked.length * 1.5)),
+      passingScore: 60,
+      questions: picked
+    };
+    initSessionState(demoQuiz, params.mode);
+    startedAt.value = new Date().toISOString();
+    return { ok: true };
+  }
+
+  function startLocalQuestionsSession(params: {
+    title: string;
+    questions: AnyQuestion[];
+    mode?: AttemptMode;
+    duration?: number;
+    subjectId?: string;
+    grade?: string;
+  }): boolean {
+    if (!params.questions.length) return false;
+    lastDynamicFilters.value = null;
+    const quiz: Quiz = {
+      id: `retry_${Date.now()}`,
+      title: params.title,
+      description: 'مراجعة مركّزة على الأسئلة التي أخطأت فيها',
+      subjectId: params.subjectId ?? '',
+      grade: params.grade ?? '',
+      duration: params.duration ?? Math.max(5, Math.ceil(params.questions.length * 1.5)),
+      passingScore: 60,
+      questions: [...params.questions]
+    };
+    initSessionState(quiz, params.mode ?? 'practice');
+    startedAt.value = new Date().toISOString();
+    return true;
+  }
+
+  async function checkCurrentAnswer(
+    questionId: string
+  ): Promise<{ isCorrect: boolean; explanation: string } | null> {
+    if (!currentQuiz.value || attemptMode.value !== 'practice') return null;
+    const qIdx = currentQuiz.value.questions.findIndex((q) => q.id === questionId);
+    if (qIdx < 0) return null;
+    const q = currentQuiz.value.questions[qIdx]!;
+    const rawValue = answers.value[questionId] ?? null;
+
+    const markChecked = () => {
+      const next = new Set(checkedQuestionIds.value);
+      next.add(questionId);
+      checkedQuestionIds.value = next;
+    };
+
+    const aid = currentAttemptId.value;
+    if (aid && canSyncQuizAttempts()) {
+      try {
+        const res = await checkPracticeAnswer(aid, questionId, rawValue);
+        const updatedQuestions = [...currentQuiz.value.questions];
+        updatedQuestions[qIdx] = res.reviewQuestion;
+        currentQuiz.value = {
+          ...currentQuiz.value,
+          questions: updatedQuestions
+        };
+        markChecked();
+        return { isCorrect: res.isCorrect, explanation: res.explanation };
+      } catch {
+        /* fall through to local grading only if offline */
+        return null;
+      }
+    }
+
+    const isCorrect = gradeAnswer(q, rawValue);
+    markChecked();
+    return { isCorrect, explanation: q.explanation ?? '' };
   }
 
   function scheduleServerSave(questionId: string, rawValue: string) {
@@ -124,17 +333,12 @@ export const useQuizStore = defineStore('quiz', () => {
   async function flushPendingAnswerSaves(): Promise<void> {
     const aid = currentAttemptId.value;
     if (!aid || !canSyncQuizAttempts()) {
-      for (const t of saveTimers.values()) clearTimeout(t);
-      saveTimers.clear();
+      clearPendingTimers();
       return;
     }
 
     const qids = new Set([...Object.keys(answers.value), ...saveTimers.keys()]);
-    for (const qid of saveTimers.keys()) {
-      const t = saveTimers.get(qid);
-      if (t) clearTimeout(t);
-    }
-    saveTimers.clear();
+    clearPendingTimers();
 
     const tasks: Promise<void>[] = [];
     for (const qid of qids) {
@@ -169,9 +373,16 @@ export const useQuizStore = defineStore('quiz', () => {
   function buildLocalGradedAttempt(): QuizAttempt | null {
     if (!currentQuiz.value || !startedAt.value) return null;
 
+    const localResults: SubmitQuizAttemptResultItem[] = [];
     const quizAnswers: QuizAnswer[] = currentQuiz.value.questions.map((q) => {
       const selected = answers.value[q.id] ?? null;
       const isCorrect = gradeAnswer(q, selected);
+      localResults.push({
+        questionId: q.id,
+        isCorrect,
+        pointsAwarded: isCorrect ? 1 : 0,
+        explanation: q.explanation ?? ''
+      });
       return {
         questionId: q.id,
         selectedOptionId: selected,
@@ -179,6 +390,7 @@ export const useQuizStore = defineStore('quiz', () => {
       };
     });
 
+    lastSubmitResults.value = localResults;
     const score = quizAnswers.filter((a) => a.isCorrect).length;
     const total = currentQuiz.value.questions.length;
     const percentage = Math.round((score / total) * 100);
@@ -186,6 +398,7 @@ export const useQuizStore = defineStore('quiz', () => {
 
     return {
       quizId: currentQuiz.value.id,
+      mode: attemptMode.value,
       answers: quizAnswers,
       score,
       total,
@@ -205,16 +418,36 @@ export const useQuizStore = defineStore('quiz', () => {
     if (aid && canSyncQuizAttempts()) {
       try {
         const result = await submitQuizAttempt(aid);
+        const resultItems = result.results ?? [];
+        lastSubmitResults.value = resultItems;
+        const resultMap = new Map(
+          resultItems.map((r) => [r.questionId, r.isCorrect] as const)
+        );
+
+        if (result.reviewQuestions && result.reviewQuestions.length > 0) {
+          currentQuiz.value = {
+            ...currentQuiz.value,
+            questions: result.reviewQuestions
+          };
+        }
+
         const quizAnswers: QuizAnswer[] = currentQuiz.value.questions.map((q) => {
           const selected = answers.value[q.id] ?? null;
+          const isCorrect = resultMap.has(q.id)
+            ? Boolean(resultMap.get(q.id))
+            : gradeAnswer(q, selected);
           return {
             questionId: q.id,
             selectedOptionId: selected,
-            isCorrect: gradeAnswer(q, selected)
+            isCorrect
           };
         });
+
         const attempt: QuizAttempt = {
+          attemptId: aid,
           quizId: currentQuiz.value.id,
+          mode: attemptMode.value,
+          timedOut: result.timedOut,
           answers: quizAnswers,
           score: result.score,
           total: result.total,
@@ -240,14 +473,19 @@ export const useQuizStore = defineStore('quiz', () => {
   }
 
   function reset() {
-    for (const t of saveTimers.values()) clearTimeout(t);
-    saveTimers.clear();
+    clearPendingTimers();
     currentQuiz.value = null;
     currentIndex.value = 0;
     answers.value = {};
     startedAt.value = null;
     submitted.value = false;
     currentAttemptId.value = null;
+    attemptMode.value = 'exam';
+    attemptExpiresAt.value = null;
+    flaggedQuestionIds.value = new Set();
+    checkedQuestionIds.value = new Set();
+    lastSubmitResults.value = [];
+    lastDynamicFilters.value = null;
   }
 
   return {
@@ -262,10 +500,22 @@ export const useQuizStore = defineStore('quiz', () => {
     startedAt,
     submitted,
     currentAttemptId,
+    attemptMode,
+    attemptExpiresAt,
+    flaggedQuestionIds,
+    checkedQuestionIds,
+    lastSubmitResults,
+    lastDynamicFilters,
     currentQuestion,
     progress,
     answeredCount,
+    isFlagged,
+    isQuestionChecked,
+    toggleFlag,
     startQuiz,
+    startDynamicSession,
+    startLocalQuestionsSession,
+    checkCurrentAnswer,
     selectAnswer,
     goNext,
     goPrev,

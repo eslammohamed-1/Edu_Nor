@@ -3,7 +3,6 @@ import { ref, computed } from 'vue';
 import { useAdminAuditStore } from '@/stores/admin/adminAudit';
 import DataTable from '@/components/admin/shared/DataTable.vue';
 import FilterBar from '@/components/admin/shared/FilterBar.vue';
-import ConfirmDialog from '@/components/admin/shared/ConfirmDialog.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import { toCSV, downloadCSV } from '@/lib/csv';
 import type { Column } from '@/components/admin/shared/DataTable.vue';
@@ -12,7 +11,6 @@ import type { AuditEntry } from '@/stores/admin/adminAudit';
 const store = useAdminAuditStore();
 const searchQ = ref('');
 const filters = ref<Record<string, string>>({});
-const confirmClear = ref(false);
 
 const filtered = computed(() => {
   let list = store.logs;
@@ -74,6 +72,22 @@ function actionLabel(action: string): string {
     'quiz.create': 'إنشاء اختبار',
     'settings.update': 'تحديث الإعدادات',
     'settings.reset': 'إعادة تعيين الإعدادات',
+    'settings.active_grades.update': 'تحديث الصفوف المفعّلة',
+    'question_bank.create': 'إضافة سؤال لبنك الأسئلة',
+    'question_bank.update': 'تعديل سؤال في بنك الأسئلة',
+    'question_bank.delete': 'حذف سؤال من بنك الأسئلة',
+    'question_bank.status_change': 'تغيير حالة سؤال',
+    'question_bank.bulk_status': 'تحديث جماعي لحالة الأسئلة',
+    'question_bank.bulk_import': 'استيراد جماعي لبنك الأسئلة',
+    'subscription.redeem_code': 'تفعيل كود اشتراك',
+    'subscriptions.config.update': 'تحديث إعدادات الدفع والحد المجاني',
+    'subscriptions.plan.create': 'إنشاء باقة اشتراك',
+    'subscriptions.plan.update': 'تعديل باقة اشتراك',
+    'subscriptions.plan.delete': 'حذف باقة اشتراك',
+    'subscriptions.codes.generate': 'توليد أكواد تفعيل',
+    'subscriptions.order.approve': 'اعتماد طلب دفع وتفعيل الاشتراك',
+    'subscriptions.order.reject': 'رفض طلب دفع',
+    'subscriptions.manual_grant': 'منح اشتراك يدوي',
     'auth.login.failed': 'فشل تسجيل الدخول',
     'security.2fa.enabled': 'تفعيل التحقق بخطوتين',
     'security.2fa.disabled': 'إيقاف التحقق بخطوتين',
@@ -97,11 +111,6 @@ function exportAudit() {
   downloadCSV(`audit-${new Date().toISOString().slice(0, 10)}.csv`,
     toCSV(rows as Record<string, unknown>[], ['time', 'actor', 'role', 'action', 'target', 'ip', 'userAgent']));
 }
-
-function doClear() {
-  store.clear();
-  confirmClear.value = false;
-}
 </script>
 
 <template>
@@ -115,16 +124,13 @@ function doClear() {
         <button class="btn btn-outline font-ar" @click="exportAudit">
           <AppIcon name="Download" :size="14" /> تصدير CSV
         </button>
-        <button class="btn btn-danger font-ar" @click="confirmClear = true">
-          <AppIcon name="Trash2" :size="14" /> مسح السجل
-        </button>
       </div>
     </div>
 
     <!-- Info card -->
     <div class="info-card font-ar">
-      <AppIcon name="Info" :size="16" color="var(--color-info)" />
-      <p>يُسجَّل كل إجراء على المستخدمين، المحتوى، الاختبارات، والإعدادات تلقائياً. يُحتفظ بآخر 1000 إجراء.</p>
+      <AppIcon name="ShieldCheck" :size="16" color="var(--color-info)" />
+      <p>سجل التدقيق محمي وغير قابل للمسح أو التعديل لضمان النزاهة الأمنية. يُحتفظ بآخر 1000 إجراء للعرض.</p>
     </div>
 
     <div class="table-card">
@@ -169,21 +175,11 @@ function doClear() {
           </span>
         </template>
         <template #actions>
-          <!-- no row actions for audit log -->
+          <!-- no row actions for immutable audit log -->
           <span></span>
         </template>
       </DataTable>
     </div>
-
-    <ConfirmDialog
-      :open="confirmClear"
-      title="مسح سجل التدقيق"
-      message="هل تريد مسح كل السجلات نهائياً؟ لا يمكن التراجع عن هذا الإجراء."
-      confirm-label="مسح الكل"
-      :danger="true"
-      @confirm="doClear"
-      @cancel="confirmClear = false"
-    />
   </div>
 </template>
 

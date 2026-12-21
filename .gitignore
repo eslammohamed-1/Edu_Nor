@@ -24,3 +24,6 @@ Thumbs.db
 
 # SQLite legacy (U1+ uses PostgreSQL)
 *.db
+
+# PostgreSQL backups (may contain PII)
+backups/

@@ -10,7 +10,7 @@ import {
   currentAuthStorageMode,
   type StoredAuthPayload
 } from '@/lib/authStorage';
-import { apiLogoutRefresh, getApiBase } from '@/services/http/client';
+import { apiFetch, apiLogoutRefresh, getApiBase } from '@/services/http/client';
 import { loginRemote, registerRemote, verifyTwoFactorRemote } from '@/services/authService';
 
 function delay(ms: number) {
@@ -209,6 +209,20 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function refreshSession(): Promise<boolean> {
+    if (!getApiBase() || !token.value) return false;
+    try {
+      const res = await apiFetch('/api/v1/auth/me');
+      if (!res.ok) return false;
+      const data = (await res.json()) as { user?: User };
+      if (!data.user) return false;
+      patchSessionUser(data.user);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function logout() {
     await apiLogoutRefresh();
     clearSession();
@@ -232,6 +246,7 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     logout,
     clearError,
-    patchSessionUser
+    patchSessionUser,
+    refreshSession
   };
 });

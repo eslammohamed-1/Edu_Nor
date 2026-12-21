@@ -5,11 +5,19 @@ import { useAuth } from '@/composables/useAuth';
 import SubjectCard from '@/components/courses/SubjectCard.vue';
 import SubjectsSkeleton from '@/components/courses/SubjectsSkeleton.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import AppButton from '@/components/common/AppButton.vue';
 import type { Stage, SubjectInfo } from '@/types/course';
 import { stageLabel } from '@/config/educationTracks';
+import { getApiBase } from '@/services/http/client';
+import { readStoredAuth } from '@/lib/authStorage';
+import {
+  fetchMyQuestionHistorySummary,
+  type QuestionHistorySummary
+} from '@/services/quizAttemptsService';
 
 const store = useCurriculumStore();
 const { user } = useAuth();
+const historySummary = ref<QuestionHistorySummary | null>(null);
 
 const stages: Array<{ id: Stage | 'all'; label: string }> = [
   { id: 'all', label: 'جميع المراحل' },
@@ -31,9 +39,9 @@ const lockStudentToMyOnly = computed(
 const pageSubtitle = computed(() => {
   if (lockStudentToMyOnly.value && user.value?.stage) {
     const g = user.value.grade ? ` — ${user.value.grade}` : '';
-    return `مواد ${stageLabel(user.value.stage)}${g} فقط — حسب تسجيلك في المنصة.`;
+    return `بنك أسئلة ${stageLabel(user.value.stage)}${g} — اختر مادة لبدء التدريب أو كوّن اختباراً مخصصاً.`;
   }
-  return 'تصفح المواد: اختر المرحلة والصف لعرض المواد المتاحة.';
+  return 'تصفح بنك الأسئلة: اختر المرحلة والصف لعرض المواد وعدد الأسئلة المتاحة.';
 });
 
 function onStageTab(id: Stage | 'all') {
@@ -59,12 +67,10 @@ const availableTerms = computed(() => {
 
 /** المواد المعروضة */
 const displayedSubjects = computed<SubjectInfo[]>(() => {
-  // طالب مقيّد
   if (lockStudentToMyOnly.value && user.value) {
-    return store.subjectsForUser(user.value);
+    return applySearch(store.subjectsForUser(user.value));
   }
 
-  // لو مفيش صف محدد → عرض كل مواد الصفوف في المرحلة
   if (!selectedGradeId.value) {
     const subs: SubjectInfo[] = [];
     const seenSlugs = new Set<string>();
@@ -82,7 +88,6 @@ const displayedSubjects = computed<SubjectInfo[]>(() => {
     return applySearch(subs);
   }
 
-  // صف محدد + ترم
   const grade = store.findGradeById(selectedGradeId.value);
   if (!grade) return [];
   const term = grade.terms.find(t => t.order === selectedTerm.value);
@@ -95,21 +100,44 @@ function applySearch(list: SubjectInfo[]): SubjectInfo[] {
   return list.filter(s => s.name.toLowerCase().includes(q));
 }
 
+function questionCountFor(subject: SubjectInfo): number {
+  return subject.questionCount ?? store.questionCounts.bySubject[subject.id] ?? 0;
+}
+
+function masteryFor(subjectId: string): number | null {
+  const b = historySummary.value?.bySubject[subjectId];
+  return b ? b.masteryPct : null;
+}
+
+async function loadSummary() {
+  if (!getApiBase() || !readStoredAuth()?.token) return;
+  try {
+    historySummary.value = await fetchMyQuestionHistorySummary();
+  } catch {
+    /* ignore offline */
+  }
+}
+
 function syncFromUser() {
   const u = user.value;
   if (u?.role === 'student' && u.stage && u.grade) {
     store.setStageFilter(u.stage);
-    // find grade by name
     const stage = store.findStageBySlug(u.stage);
     const grade = stage?.grades.find(g => g.name === u.grade);
     if (grade) selectedGradeId.value = grade.id;
   }
 }
 
-onMounted(syncFromUser);
+onMounted(() => {
+  syncFromUser();
+  void loadSummary();
+});
 watch(
   () => [user.value?.id, user.value?.grade, user.value?.stage] as const,
-  () => syncFromUser()
+  () => {
+    syncFromUser();
+    void loadSummary();
+  }
 );
 </script>
 
@@ -119,12 +147,22 @@ watch(
   <div v-else class="subjects-page">
     <section class="page-hero">
       <div class="container">
-        <h1 class="page-title text-navy font-ar">
-          المواد <span class="text-gold">الدراسية</span>
-        </h1>
-        <p class="page-subtitle text-secondary font-ar">
-          {{ pageSubtitle }}
-        </p>
+        <div class="hero-top-row">
+          <div>
+            <h1 class="page-title text-navy font-ar">
+              بنك الأسئلة <span class="text-gold">والمواد</span>
+            </h1>
+            <p class="page-subtitle text-secondary font-ar">
+              {{ pageSubtitle }}
+            </p>
+          </div>
+          <RouterLink to="/practice" class="cta-builder-link">
+            <AppButton size="lg">
+              <AppIcon name="SlidersHorizontal" :size="18" />
+              <span style="margin-inline-start: 6px">كوّن اختباراً مخصصاً</span>
+            </AppButton>
+          </RouterLink>
+        </div>
 
         <div class="search-bar">
           <AppIcon name="Search" :size="20" color="var(--text-muted)" class="search-icon" />
@@ -189,7 +227,13 @@ watch(
           <p class="text-secondary font-ar">جرّب تغيير الفلتر أو كلمة البحث.</p>
         </div>
         <div v-else class="subjects-grid">
-          <SubjectCard v-for="s in displayedSubjects" :key="s.id" :subject="s" />
+          <SubjectCard
+            v-for="s in displayedSubjects"
+            :key="s.id"
+            :subject="s"
+            :question-count="questionCountFor(s)"
+            :mastery-pct="masteryFor(s.id)"
+          />
         </div>
       </div>
     </section>
@@ -204,6 +248,19 @@ watch(
 .page-hero {
   padding: var(--space-3xl) 0 var(--space-2xl);
   background: linear-gradient(180deg, var(--bg-section) 0%, var(--bg-page) 100%);
+}
+
+.hero-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+}
+
+.cta-builder-link {
+  text-decoration: none;
+  flex-shrink: 0;
 }
 
 .page-title {

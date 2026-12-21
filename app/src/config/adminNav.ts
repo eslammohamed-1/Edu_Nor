@@ -25,14 +25,21 @@ export const adminNavSections: NavSection[] = [
   {
     title: 'المحتوى',
     links: [
-      { to: '/admin/subjects', label: 'المواد الدراسية', icon: 'Book' },
+      { to: '/admin/subjects', label: 'المواد الدراسية', icon: 'BookOpen' },
       { to: '/admin/lessons', label: 'الدروس', icon: 'PlayCircle' }
     ]
   },
   {
     title: 'التقييم',
     links: [
+      { to: '/admin/question-bank', label: 'بنك الأسئلة', icon: 'Database' },
       { to: '/admin/quizzes', label: 'الاختبارات', icon: 'ClipboardList' }
+    ]
+  },
+  {
+    title: 'المبيعات',
+    links: [
+      { to: '/admin/subscriptions', label: 'الاشتراكات والأكواد', icon: 'CreditCard' }
     ]
   },
   {

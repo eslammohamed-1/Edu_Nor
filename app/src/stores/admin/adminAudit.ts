@@ -2,7 +2,6 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { UserRole } from '@/types/auth';
 import {
-  clearRemoteAuditLogs,
   fetchAuditLogs,
   postAuditLog
 } from '@/services/adminSystemService';
@@ -68,15 +67,9 @@ export const useAdminAuditStore = defineStore('adminAudit', () => {
     writeStorage(logs.value);
   }
 
-  function clear() {
-    logs.value = [];
-    if (!getApiBase()) writeStorage([]);
-    else void clearRemoteAuditLogs();
-  }
-
   function exportLogs(): AuditEntry[] {
     return [...logs.value];
   }
 
-  return { logs, fetchLogs, log, clear, exportLogs };
+  return { logs, fetchLogs, log, exportLogs };
 });

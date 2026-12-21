@@ -1,12 +1,12 @@
 import type { RouteRecordRaw } from 'vue-router';
 
-/** تصفّح المحتوى التعليمي (مواد، دروس، اختبارات) */
+/** تصفّح المحتوى التعليمي وبنك الأسئلة والتدريب والاختبارات */
 export const learningRoutes: RouteRecordRaw[] = [
   {
     path: '/subjects',
     name: 'subjects',
     component: () => import('@/views/SubjectsPage.vue'),
-    meta: { title: 'المواد الدراسية — إديو نور' }
+    meta: { title: 'بنك الأسئلة والمواد — إديو نور' }
   },
   {
     path: '/subjects/:subjectSlug',
@@ -18,13 +18,25 @@ export const learningRoutes: RouteRecordRaw[] = [
     path: '/lessons/:lessonId',
     name: 'lesson',
     component: () => import('@/views/LessonPage.vue'),
-    meta: { title: 'الدرس — إديو نور' }
+    meta: { title: 'الدرس وبنك الأسئلة — إديو نور' }
+  },
+  {
+    path: '/practice',
+    name: 'practice-builder',
+    component: () => import('@/views/PracticeBuilderPage.vue'),
+    meta: { title: 'كوّن اختبارك المخصص — إديو نور' }
   },
   {
     path: '/quiz',
     name: 'quiz-list',
     component: () => import('@/views/QuizPage.vue'),
     meta: { title: 'الاختبارات — إديو نور' }
+  },
+  {
+    path: '/quiz/session',
+    name: 'quiz-session',
+    component: () => import('@/views/QuizPage.vue'),
+    meta: { title: 'جلسة تدريب — إديو نور' }
   },
   {
     path: '/quiz/:quizId',

@@ -1,0 +1,79 @@
+name: CI — Build & Test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma validate
+        env:
+          DATABASE_URL: postgresql://edunor:edunor@localhost:5432/edunor
+        run: npx prisma validate
+
+      - name: Build
+        env:
+          DATABASE_URL: postgresql://edunor:edunor@localhost:5432/edunor
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
+
+      - name: Bundle budget guard
+        run: |
+          set -euo pipefail
+          matches=(dist/assets/index-*.js)
+          if [ ! -f "${matches[0]}" ]; then
+            echo "Missing dist/assets/index-*.js bundle" >&2
+            exit 1
+          fi
+          size=$(wc -c < "${matches[0]}")
+          echo "Main entry chunk ${matches[0]} size: ${size} bytes"
+          if [ "$size" -ge 266240 ]; then
+            echo "Bundle budget exceeded: ${size} bytes >= 266240 bytes (260 KiB)" >&2
+            exit 1
+          fi

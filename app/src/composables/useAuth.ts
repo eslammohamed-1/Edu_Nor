@@ -18,6 +18,7 @@ export function useAuth() {
     logout: store.logout,
     clearError: store.clearError,
     hydrate: store.hydrate,
-    patchSessionUser: store.patchSessionUser
+    patchSessionUser: store.patchSessionUser,
+    refreshSession: store.refreshSession
   };
 }

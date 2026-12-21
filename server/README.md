@@ -175,3 +175,7 @@ npm run migrate:quizzes
 ```bash
 npm run bucket:ensure --prefix server
 ```
+
+## الإطلاق والنسخ الاحتياطي
+
+لقائمة فحص الإنتاج، إعدادات Paymob/Vodafone Cash، والنسخ الاحتياطي اليومي لـ PostgreSQL راجع [docs/GO_LIVE.md](../docs/GO_LIVE.md).

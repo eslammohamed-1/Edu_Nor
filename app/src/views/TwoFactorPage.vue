@@ -41,11 +41,11 @@ async function submit() {
       <div class="card">
         <h1 class="font-ar text-navy">التحقق الثنائي</h1>
         <p class="text-secondary font-ar">
-          افتح تطبيق المصادقة وأدخل الرمز المكوّن من 6 أرقام لحساب السوبر أدمن.
+          أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو أحد رموز الاسترداد الاحتياطية لحساب السوبر أدمن.
         </p>
 
         <form class="form" @submit.prevent="submit">
-          <AppInput v-model="code" label="رمز التحقق" type="text" inputmode="numeric" autocomplete="one-time-code" />
+          <AppInput v-model="code" label="رمز التحقق أو رمز الاسترداد" type="text" autocomplete="one-time-code" />
           <label class="remember font-ar">
             <input v-model="remember" type="checkbox" />
             تذكرني

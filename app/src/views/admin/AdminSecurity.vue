@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import { useAdminSettingsStore } from '@/stores/admin/adminSettings';
 import { useAdminSessionsStore } from '@/stores/admin/adminSessions';
+import { getApiBase } from '@/services/http/client';
+import {
+  disableTwoFactor,
+  enableTwoFactor,
+  fetchTwoFactorStatus,
+  setupTwoFactor,
+  type TwoFactorSetupPayload
+} from '@/services/authService';
 import { audit } from '@/lib/audit';
 import DataTable from '@/components/admin/shared/DataTable.vue';
 import type { Column } from '@/components/admin/shared/DataTable.vue';
@@ -13,15 +21,44 @@ const settingsStore = useAdminSettingsStore();
 const sessionsStore = useAdminSessionsStore();
 const toast = useToast();
 
-const tfaCode = ref('');
-const tfaStep = ref<'idle' | 'pending'>('idle');
-
+const hasRemoteApi = computed(() => Boolean(getApiBase()));
 const policy = computed(() => settingsStore.settings.security.passwordPolicy);
+
+// Real 2FA state
+const tfaLoading = ref(false);
+const tfaEnabled = ref(false);
+const recoveryRemaining = ref(0);
+const tfaStep = ref<'idle' | 'setup' | 'recovery' | 'disable'>('idle');
+const setupData = ref<TwoFactorSetupPayload | null>(null);
+const tfaCode = ref('');
+const disablePassword = ref('');
+const recoveryCodes = ref<string[]>([]);
+
+async function loadTwoFactorStatus() {
+  if (!hasRemoteApi.value) return;
+  tfaLoading.value = true;
+  try {
+    const st = await fetchTwoFactorStatus();
+    tfaEnabled.value = st.enabled;
+    recoveryRemaining.value = st.recoveryCodesRemaining;
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'تعذّر جلب حالة التحقق بخطوتين');
+  } finally {
+    tfaLoading.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadTwoFactorStatus();
+  if (hasRemoteApi.value) {
+    void sessionsStore.fetchSessions();
+  }
+});
 
 function savePasswordPolicy() {
   settingsStore.update('security', {
     passwordPolicy: { ...policy.value },
-    twoFactorEnabled: settingsStore.settings.security.twoFactorEnabled
+    twoFactorEnabled: tfaEnabled.value
   });
   toast.success('تم حفظ سياسة كلمة المرور');
 }
@@ -31,39 +68,90 @@ function resetPasswordPolicy() {
   toast.success('تمت استعادة الإعدادات الافتراضية للأمان');
 }
 
-function onToggle2FA(enabled: boolean) {
-  if (enabled) {
-    tfaStep.value = 'pending';
+async function start2FASetup() {
+  if (!hasRemoteApi.value) {
+    toast.error('تفعيل التحقق بخطوتين يتطلب الاتصال بالخادم');
+    return;
+  }
+  tfaLoading.value = true;
+  try {
+    setupData.value = await setupTwoFactor();
     tfaCode.value = '';
-    return;
+    tfaStep.value = 'setup';
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'تعذّر بدء إعداد التحقق بخطوتين');
+  } finally {
+    tfaLoading.value = false;
   }
-  settingsStore.update('security', {
-    ...settingsStore.settings.security,
-    twoFactorEnabled: false
-  });
-  tfaStep.value = 'idle';
-  audit('security.2fa.disabled', { type: 'security', id: '2fa' });
-  toast.success('تم إيقاف التحقق بخطوتين');
 }
 
-function verify2FA() {
-  if (tfaCode.value !== '000000') {
-    toast.error('رمز غير صحيح. للتجربة أدخل 000000');
+async function confirm2FAEnable() {
+  if (!tfaCode.value.trim()) {
+    toast.error('أدخل رمز التحقق المكوّن من 6 أرقام');
     return;
   }
-  settingsStore.update('security', {
-    ...settingsStore.settings.security,
-    twoFactorEnabled: true
-  });
-  tfaStep.value = 'idle';
-  tfaCode.value = '';
-  audit('security.2fa.enabled', { type: 'security', id: '2fa' });
-  toast.success('تم تفعيل التحقق بخطوتين (وضع تجريبي)');
+  tfaLoading.value = true;
+  try {
+    const res = await enableTwoFactor(tfaCode.value);
+    tfaEnabled.value = true;
+    recoveryCodes.value = res.recoveryCodes;
+    recoveryRemaining.value = res.recoveryCodes.length;
+    setupData.value = null;
+    tfaCode.value = '';
+    tfaStep.value = 'recovery';
+    settingsStore.update('security', {
+      ...settingsStore.settings.security,
+      twoFactorEnabled: true
+    });
+    audit('security.2fa.enabled', { type: 'security', id: '2fa' });
+    toast.success('تم تفعيل التحقق بخطوتين بنجاح');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'رمز التحقق غير صحيح');
+  } finally {
+    tfaLoading.value = false;
+  }
 }
 
-function cancel2FASetup() {
+async function confirm2FADisable() {
+  if (!disablePassword.value) {
+    toast.error('أدخل كلمة المرور الحالية لإيقاف التحقق بخطوتين');
+    return;
+  }
+  tfaLoading.value = true;
+  try {
+    await disableTwoFactor(disablePassword.value);
+    tfaEnabled.value = false;
+    recoveryRemaining.value = 0;
+    recoveryCodes.value = [];
+    disablePassword.value = '';
+    tfaStep.value = 'idle';
+    settingsStore.update('security', {
+      ...settingsStore.settings.security,
+      twoFactorEnabled: false
+    });
+    audit('security.2fa.disabled', { type: 'security', id: '2fa' });
+    toast.success('تم إيقاف التحقق بخطوتين');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'كلمة المرور غير صحيحة');
+  } finally {
+    tfaLoading.value = false;
+  }
+}
+
+function cancel2FAFlow() {
   tfaStep.value = 'idle';
   tfaCode.value = '';
+  disablePassword.value = '';
+  setupData.value = null;
+}
+
+async function copyText(text: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(`تم نسخ ${label}`);
+  } catch {
+    toast.error('تعذّر النسخ تلقائياً، انسخه يدوياً');
+  }
 }
 
 function formatSeen(iso: string) {
@@ -91,7 +179,7 @@ const sessionColumns: Column<AdminSessionRow>[] = [
     <div class="page-header">
       <div>
         <h2 class="font-ar">الأمان والجلسات</h2>
-        <p class="page-sub font-ar">سياسة كلمات المرور، التحقق بخطوتين (تجريبي)، وإدارة الجلسات النشطة.</p>
+        <p class="page-sub font-ar">سياسة كلمات المرور، التحقق بخطوتين (TOTP حقيقي)، وإدارة الجلسات النشطة.</p>
       </div>
     </div>
 
@@ -132,35 +220,100 @@ const sessionColumns: Column<AdminSessionRow>[] = [
 
     <div class="panel">
       <h3 class="panel-title font-ar">
-        <AppIcon name="ShieldCheck" :size="18" /> التحقق بخطوتين (Mock)
+        <AppIcon name="ShieldCheck" :size="18" /> التحقق بخطوتين (TOTP)
       </h3>
       <p class="panel-desc font-ar">
-        للعرض فقط: بعد التفعيل استخدم الرمز <strong class="font-en">000000</strong> للتحقق.
+        احمِ حساب السوبر أدمن باستخدام تطبيق المصادقة (Google Authenticator / Authy) مع 10 رموز استرداد للطوارئ.
       </p>
 
-      <div v-if="settingsStore.settings.security.twoFactorEnabled" class="tfa-on font-ar">
-        <AppIcon name="CheckCircle2" :size="18" color="var(--color-success)" />
-        التحقق بخطوتين مفعّل لهذا الحساب (محلي).
-        <button type="button" class="btn btn-outline font-ar" @click="onToggle2FA(false)">إيقاف</button>
+      <div v-if="!hasRemoteApi" class="offline-note font-ar">
+        <AppIcon name="AlertTriangle" :size="16" />
+        إدارة التحقق بخطوتين تتطلب الاتصال بالخادم (`VITE_API_BASE_URL`).
       </div>
 
-      <div v-else-if="tfaStep === 'pending'" class="tfa-setup">
-        <div class="qr-placeholder font-ar" aria-hidden="true">
-          <AppIcon name="QrCode" :size="64" color="var(--text-muted)" />
-          <span>مسح ضوئي وهمي</span>
+      <div v-else-if="tfaStep === 'recovery'" class="recovery-box">
+        <div class="recovery-warn font-ar">
+          <AppIcon name="AlertTriangle" :size="18" />
+          <strong>احفظ رموز الاسترداد هذه الآن!</strong> لن تظهر مرة أخرى بعد مغادرة الصفحة.
+        </div>
+        <div class="recovery-grid font-en" dir="ltr">
+          <code v-for="code in recoveryCodes" :key="code" class="recovery-code">{{ code }}</code>
+        </div>
+        <div class="panel-actions">
+          <button
+            type="button"
+            class="btn btn-outline font-ar"
+            @click="copyText(recoveryCodes.join('\n'), 'جميع رموز الاسترداد')"
+          >
+            <AppIcon name="Copy" :size="14" /> نسخ جميع الرموز
+          </button>
+          <button type="button" class="btn btn-primary font-ar" @click="tfaStep = 'idle'">
+            تم الحفظ، إغلاق
+          </button>
+        </div>
+      </div>
+
+      <div v-else-if="tfaEnabled && tfaStep === 'disable'" class="tfa-disable-box">
+        <p class="panel-desc font-ar">لإيقاف التحقق بخطوتين، أدخل كلمة المرور الحالية لحساب السوبر أدمن:</p>
+        <div class="field-row">
+          <label class="field-label font-ar">كلمة المرور الحالية</label>
+          <input v-model="disablePassword" type="password" class="field-input" autocomplete="current-password" />
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-ghost font-ar" :disabled="tfaLoading" @click="cancel2FAFlow">إلغاء</button>
+          <button type="button" class="btn btn-danger font-ar" :disabled="tfaLoading" @click="confirm2FADisable">
+            تأكيد الإيقاف
+          </button>
+        </div>
+      </div>
+
+      <div v-else-if="tfaEnabled" class="tfa-on font-ar">
+        <AppIcon name="CheckCircle2" :size="18" color="var(--color-success)" />
+        <span>
+          التحقق بخطوتين مفعّل على الخادم — رموز الاسترداد المتبقية:
+          <strong class="font-en">{{ recoveryRemaining }}</strong>
+        </span>
+        <button type="button" class="btn btn-outline font-ar" @click="tfaStep = 'disable'">إيقاف</button>
+      </div>
+
+      <div v-else-if="tfaStep === 'setup' && setupData" class="tfa-setup">
+        <div class="qr-box">
+          <img :src="setupData.qrDataUrl" alt="رمز QR للتحقق بخطوتين" class="qr-img" />
         </div>
         <div class="tfa-form">
-          <label class="field-label font-ar">رمز مكوّن من 6 أرقام</label>
-          <input v-model="tfaCode" class="field-input font-en" maxlength="6" autocomplete="one-time-code" />
+          <p class="panel-desc font-ar">1. امسح رمز QR بتطبيق المصادقة أو أدخل المفتاح السري يدوياً:</p>
+          <div class="secret-row">
+            <code class="secret-code font-en" dir="ltr">{{ setupData.secret }}</code>
+            <button
+              type="button"
+              class="btn btn-ghost font-ar"
+              @click="copyText(setupData.secret, 'المفتاح السري')"
+            >
+              <AppIcon name="Copy" :size="14" /> نسخ
+            </button>
+          </div>
+          <label class="field-label font-ar">2. أدخل الرمز المكوّن من 6 أرقام للتأكيد:</label>
+          <input
+            v-model="tfaCode"
+            class="field-input font-en"
+            maxlength="6"
+            inputmode="numeric"
+            placeholder="123456"
+            autocomplete="one-time-code"
+          />
           <div class="panel-actions">
-            <button type="button" class="btn btn-ghost font-ar" @click="cancel2FASetup">إلغاء</button>
-            <button type="button" class="btn btn-primary font-ar" @click="verify2FA">تحقق وتفعيل</button>
+            <button type="button" class="btn btn-ghost font-ar" :disabled="tfaLoading" @click="cancel2FAFlow">إلغاء</button>
+            <button type="button" class="btn btn-primary font-ar" :disabled="tfaLoading" @click="confirm2FAEnable">
+              تحقق وتفعيل
+            </button>
           </div>
         </div>
       </div>
 
       <div v-else>
-        <button type="button" class="btn btn-primary font-ar" @click="onToggle2FA(true)">بدء تفعيل التحقق بخطوتين</button>
+        <button type="button" class="btn btn-primary font-ar" :disabled="tfaLoading" @click="start2FASetup">
+          بدء تفعيل التحقق بخطوتين
+        </button>
       </div>
     </div>
 
@@ -170,10 +323,14 @@ const sessionColumns: Column<AdminSessionRow>[] = [
           <AppIcon name="MonitorSmartphone" :size="18" /> الجلسات النشطة
         </h3>
         <button type="button" class="btn btn-ghost font-ar" @click="sessionsStore.refreshMockDevices">
-          تحديث القائمة
+          <AppIcon name="RefreshCw" :size="14" /> تحديث القائمة
         </button>
       </div>
-      <p class="panel-desc font-ar">{{ sessionsStore.activeCount }} جلسة مسجّلة (بيانات تجريبية محلية).</p>
+      <p class="panel-desc font-ar">
+        {{ sessionsStore.activeCount }} جلسة مسجّلة
+        <span v-if="hasRemoteApi">(بيانات حيّة من قاعدة البيانات).</span>
+        <span v-else>(بيانات تجريبية محلية لعدم الاتصال بالخادم).</span>
+      </p>
 
       <DataTable
         :columns="(sessionColumns as unknown as Column<Record<string, unknown>>[])"
@@ -208,7 +365,7 @@ const sessionColumns: Column<AdminSessionRow>[] = [
       <div>
         <p class="doc-title">ماذا يُسجَّل في التدقيق؟</p>
         <p class="doc-body">
-          عمليات المستخدمين والمحتوى والاختبارات والإعدادات، إضافة إلى محاولات تسجيل الدخول الفاشلة وتغييرات الأمان.
+          عمليات المستخدمين والمحتوى والاختبارات وبنك الأسئلة والإعدادات، إضافة إلى محاولات تسجيل الدخول الفاشلة وتغييرات الأمان.
           راجع
           <RouterLink to="/admin/audit">سجل التدقيق</RouterLink>
           و
@@ -263,6 +420,16 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   color: var(--text-muted);
   line-height: 1.5;
 }
+.offline-note {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning, #f59e0b) 12%, transparent);
+  color: var(--text-primary);
+  font-size: 0.875rem;
+}
 
 .fields-grid {
   display: flex;
@@ -315,8 +482,16 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   font-size: 0.875rem;
   font-weight: 600;
 }
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 .btn-primary {
   background: var(--color-navy);
+  color: #fff;
+}
+.btn-danger {
+  background: var(--color-error);
   color: #fff;
 }
 .btn-ghost {
@@ -345,25 +520,74 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   flex-wrap: wrap;
   align-items: flex-start;
 }
-.qr-placeholder {
-  width: 160px;
-  height: 160px;
-  border: 2px dashed var(--border-color);
+.qr-box {
+  padding: 0.5rem;
+  background: #fff;
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  color: var(--text-muted);
-  font-size: 0.75rem;
+}
+.qr-img {
+  width: 180px;
+  height: 180px;
+  display: block;
 }
 .tfa-form {
   flex: 1;
-  min-width: 200px;
+  min-width: 240px;
   display: flex;
   flex-direction: column;
+  gap: 0.6rem;
+}
+.secret-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+.secret-code {
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-section);
+  border: 1px solid var(--border-color);
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+}
+.recovery-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--color-warning, #f59e0b) 45%, transparent);
+  background: color-mix(in srgb, var(--color-warning, #f59e0b) 8%, transparent);
+}
+.recovery-warn {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+.recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 0.5rem;
+}
+.recovery-code {
+  text-align: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  font-weight: 600;
+}
+.tfa-disable-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
 }
 
 .link-danger {

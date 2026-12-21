@@ -3,23 +3,34 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useQuizStore } from '@/stores/quiz';
+import { useToast } from '@/composables/useToast';
+import { isAnswerComplete } from '@/lib/quizGrade';
 import QuizQuestion from '@/components/quiz/QuizQuestion.vue';
 import QuizProgress from '@/components/quiz/QuizProgress.vue';
 import QuizResults from '@/components/quiz/QuizResults.vue';
 import AppButton from '@/components/common/AppButton.vue';
+import AppBadge from '@/components/common/AppBadge.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import AppModal from '@/components/common/AppModal.vue';
 import type { QuizAttempt } from '@/types/quiz';
 
 const route = useRoute();
 const router = useRouter();
 const store = useQuizStore();
+const toast = useToast();
 const { currentQuiz, currentIndex, answers, submitted, currentQuestion } = storeToRefs(store);
 
 const quizId = computed(() => route.params.quizId as string | undefined);
+const isSessionRoute = computed(() => route.name === 'quiz-session' || route.path === '/quiz/session');
+const showPicker = computed(() => !currentQuiz.value || (!quizId.value && !isSessionRoute.value));
+
 const timeLeft = ref<number | null>(null);
 const timer = ref<ReturnType<typeof setInterval> | null>(null);
 const lastAttempt = ref<QuizAttempt | null>(null);
 const reviewMode = ref(false);
+const showSubmitConfirm = ref(false);
+const checking = ref(false);
+const checkFeedback = ref<Record<string, { isCorrect: boolean; explanation: string }>>({});
 
 const questionIds = computed(() =>
   currentQuiz.value ? currentQuiz.value.questions.map((q) => q.id) : []
@@ -28,6 +39,36 @@ const questionIds = computed(() =>
 const isLast = computed(() => {
   if (!currentQuiz.value) return false;
   return currentIndex.value === currentQuiz.value.questions.length - 1;
+});
+
+const unansweredCount = computed(() => {
+  if (!currentQuiz.value) return 0;
+  return currentQuiz.value.questions.filter(
+    (q) => !isAnswerComplete(q, answers.value[q.id] ?? null)
+  ).length;
+});
+
+const flaggedCount = computed(() => store.flaggedQuestionIds.size);
+
+const isCurrentChecked = computed(() => {
+  if (!currentQuestion.value) return false;
+  return store.isQuestionChecked(currentQuestion.value.id);
+});
+
+const isCurrentFlagged = computed(() => {
+  if (!currentQuestion.value) return false;
+  return store.isFlagged(currentQuestion.value.id);
+});
+
+const canCheckCurrent = computed(() => {
+  if (store.attemptMode !== 'practice' || submitted.value || reviewMode.value) return false;
+  if (!currentQuestion.value || isCurrentChecked.value) return false;
+  return isAnswerComplete(currentQuestion.value, answers.value[currentQuestion.value.id] ?? null);
+});
+
+const currentFeedback = computed(() => {
+  if (!currentQuestion.value) return null;
+  return checkFeedback.value[currentQuestion.value.id] ?? null;
 });
 
 const quizList = computed(() => store.quizzesInCatalog);
@@ -43,14 +84,30 @@ const filteredQuizList = computed(() => {
   );
 });
 
+function setupTimerForCurrentSession() {
+  stopTimer();
+  if (!currentQuiz.value || store.attemptMode === 'practice') {
+    timeLeft.value = null;
+    return;
+  }
+  if (store.attemptExpiresAt) {
+    const remaining = Math.floor((Date.parse(store.attemptExpiresAt) - Date.now()) / 1000);
+    timeLeft.value = Math.max(1, Number.isFinite(remaining) ? remaining : currentQuiz.value.duration * 60);
+  } else {
+    timeLeft.value = Math.max(60, currentQuiz.value.duration * 60);
+  }
+  startTimer();
+}
+
 async function start(id: string) {
-  const ok = await store.startQuiz(id);
+  const ok = await store.startQuiz(id, 'exam');
   if (!ok) return;
   if (currentQuiz.value) {
-    timeLeft.value = currentQuiz.value.duration * 60;
-    startTimer();
     lastAttempt.value = null;
     reviewMode.value = false;
+    checkFeedback.value = {};
+    showSubmitConfirm.value = false;
+    setupTimerForCurrentSession();
   }
 }
 
@@ -60,7 +117,7 @@ function startTimer() {
     if (timeLeft.value === null) return;
     timeLeft.value--;
     if (timeLeft.value <= 0) {
-      handleSubmit();
+      void doSubmit();
     }
   }, 1000);
 }
@@ -73,18 +130,114 @@ function stopTimer() {
 function handleSelect(optionId: string) {
   if (!currentQuestion.value) return;
   if (submitted.value) return;
+  if (store.attemptMode === 'practice' && store.isQuestionChecked(currentQuestion.value.id)) {
+    return;
+  }
   store.selectAnswer(currentQuestion.value.id, optionId);
 }
 
-async function handleSubmit() {
+function handleToggleFlag() {
+  if (!currentQuestion.value || submitted.value) return;
+  store.toggleFlag(currentQuestion.value.id);
+}
+
+async function handleCheckCurrent() {
+  if (!currentQuestion.value || checking.value) return;
+  checking.value = true;
+  try {
+    const qid = currentQuestion.value.id;
+    const res = await store.checkCurrentAnswer(qid);
+    if (!res) {
+      toast.error('تعذّر التحقق من الإجابة حالياً، تأكد من الاتصال بالإنترنت.');
+      return;
+    }
+    checkFeedback.value = {
+      ...checkFeedback.value,
+      [qid]: res
+    };
+  } finally {
+    checking.value = false;
+  }
+}
+
+async function doSubmit() {
+  showSubmitConfirm.value = false;
   stopTimer();
   const attempt = await store.submitQuiz();
   if (attempt) lastAttempt.value = attempt;
 }
 
-function handleRetry() {
+function handleSubmitClick() {
+  if (unansweredCount.value === 0 && flaggedCount.value === 0) {
+    void doSubmit();
+    return;
+  }
+  showSubmitConfirm.value = true;
+}
+
+async function handleRetry() {
   if (!currentQuiz.value) return;
-  start(currentQuiz.value.id);
+  const current = currentQuiz.value;
+  if (store.lastDynamicFilters) {
+    const res = await store.startDynamicSession({
+      mode: store.attemptMode,
+      filters: store.lastDynamicFilters,
+      title: current.title
+    });
+    if (!res.ok) {
+      toast.error(res.error ?? 'تعذّر إعادة بدء الجلسة');
+      return;
+    }
+    lastAttempt.value = null;
+    reviewMode.value = false;
+    checkFeedback.value = {};
+    setupTimerForCurrentSession();
+    return;
+  }
+  if (current.id.startsWith('retry_')) {
+    store.startLocalQuestionsSession({
+      title: current.title,
+      questions: current.questions,
+      mode: store.attemptMode,
+      subjectId: current.subjectId,
+      grade: current.grade
+    });
+    lastAttempt.value = null;
+    reviewMode.value = false;
+    checkFeedback.value = {};
+    setupTimerForCurrentSession();
+    return;
+  }
+  await start(current.id);
+}
+
+async function handlePracticeMistakes() {
+  if (!currentQuiz.value || !lastAttempt.value) return;
+  const answerMap = new Map(lastAttempt.value.answers.map((a) => [a.questionId, a.isCorrect]));
+  const wrongQuestions = currentQuiz.value.questions.filter(
+    (q) => q.type !== 'opinion' && answerMap.get(q.id) === false
+  );
+  if (!wrongQuestions.length) return;
+
+  const ok = store.startLocalQuestionsSession({
+    title: 'تدريب على أخطاء الاختبار',
+    questions: wrongQuestions,
+    mode: 'practice',
+    subjectId: currentQuiz.value.subjectId,
+    grade: currentQuiz.value.grade
+  });
+  if (!ok) return;
+
+  lastAttempt.value = null;
+  reviewMode.value = false;
+  checkFeedback.value = {};
+  showSubmitConfirm.value = false;
+  timeLeft.value = null;
+  stopTimer();
+
+  if (!isSessionRoute.value) {
+    await router.push('/quiz/session');
+  }
 }
 
 function handleReview() {
@@ -97,9 +250,29 @@ function handleExit() {
   router.push('/subjects');
 }
 
-watch(quizId, (id) => {
-  if (id) void start(id);
-}, { immediate: true });
+watch(
+  [quizId, isSessionRoute],
+  ([id, onSession]) => {
+    if (onSession) {
+      if (store.currentQuiz) {
+        if (!store.submitted) {
+          lastAttempt.value = null;
+          reviewMode.value = false;
+        }
+        setupTimerForCurrentSession();
+      } else {
+        void router.replace('/practice');
+      }
+      return;
+    }
+    if (id) {
+      void start(id);
+      return;
+    }
+    stopTimer();
+  },
+  { immediate: true }
+);
 
 onUnmounted(() => {
   stopTimer();
@@ -108,9 +281,27 @@ onUnmounted(() => {
 
 <template>
   <div class="quiz-page">
-    <div v-if="!currentQuiz" class="container quiz-picker">
+    <div v-if="showPicker" class="container quiz-picker">
       <h1 class="text-navy font-ar">اختر اختباراً</h1>
-      <p class="text-secondary font-ar mb-md">ابدأ اختبارك الذي تريد الآن.</p>
+      <p class="text-secondary font-ar mb-md">ابدأ اختباراً جاهزاً أو كوّن جلستك المخصصة من بنك الأسئلة.</p>
+
+      <div class="practice-banner">
+        <div class="practice-banner-info">
+          <div class="practice-banner-icon">
+            <AppIcon name="SlidersHorizontal" :size="26" color="var(--color-gold)" />
+          </div>
+          <div>
+            <h2 class="font-ar">كوّن اختبارك المخصص من بنك الأسئلة</h2>
+            <p class="font-ar text-secondary">
+              اختر المادة والوحدة ومستوى الصعوبة وتدرّب بشرح فوري أو امتحان بوقت حقيقي.
+            </p>
+          </div>
+        </div>
+        <AppButton @click="router.push('/practice')">
+          <AppIcon name="Play" :size="16" />
+          <span style="margin-inline-start: 6px">ابدأ التخصيص</span>
+        </AppButton>
+      </div>
 
       <div class="quiz-filters">
         <div class="quiz-search-bar">
@@ -146,24 +337,42 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <div v-else-if="submitted && !reviewMode && lastAttempt" class="container">
+    <div v-else-if="submitted && !reviewMode && lastAttempt && currentQuiz" class="container">
       <QuizResults
         :quiz="currentQuiz"
         :attempt="lastAttempt"
         @retry="handleRetry"
         @review="handleReview"
+        @practice-mistakes="handlePracticeMistakes"
       />
       <div class="results-footer">
         <AppButton variant="ghost" @click="handleExit">الخروج من الاختبار</AppButton>
       </div>
     </div>
 
-    <div v-else class="container quiz-session">
+    <div v-else-if="currentQuiz" class="container quiz-session">
       <div class="quiz-toolbar">
-        <h2 class="font-ar text-navy">{{ currentQuiz.title }}</h2>
-        <button class="exit-btn" @click="handleExit" title="خروج">
-          <AppIcon name="X" :size="20" />
-        </button>
+        <div class="toolbar-title-wrap">
+          <h2 class="font-ar text-navy">{{ currentQuiz.title }}</h2>
+          <AppBadge :variant="store.attemptMode === 'practice' ? 'teal' : 'primary'" size="sm">
+            {{ store.attemptMode === 'practice' ? 'تدريب' : 'امتحان' }}
+          </AppBadge>
+        </div>
+        <div class="toolbar-actions">
+          <button
+            v-if="currentQuestion && !submitted"
+            type="button"
+            class="flag-btn font-ar"
+            :class="{ 'flag-btn--active': isCurrentFlagged }"
+            @click="handleToggleFlag"
+          >
+            <AppIcon name="Flag" :size="16" />
+            <span>{{ isCurrentFlagged ? 'مؤجّل للمراجعة' : 'تأجيل للمراجعة' }}</span>
+          </button>
+          <button class="exit-btn" @click="handleExit" title="خروج">
+            <AppIcon name="X" :size="20" />
+          </button>
+        </div>
       </div>
 
       <QuizProgress
@@ -172,7 +381,8 @@ onUnmounted(() => {
         :answers="answers"
         :question-ids="questionIds"
         :questions="currentQuiz.questions"
-        :time-left="submitted ? undefined : timeLeft ?? undefined"
+        :flagged-ids="store.flaggedQuestionIds"
+        :time-left="submitted || store.attemptMode === 'practice' ? undefined : timeLeft ?? undefined"
         @jump="store.goToIndex"
       />
 
@@ -181,11 +391,29 @@ onUnmounted(() => {
           v-if="currentQuestion"
           :question="currentQuestion"
           :selected-option-id="answers[currentQuestion.id]"
-          :show-result="submitted || reviewMode"
+          :show-result="submitted || reviewMode || (store.attemptMode === 'practice' && isCurrentChecked)"
           :question-number="currentIndex + 1"
           :total="currentQuiz.questions.length"
           @select="handleSelect"
         />
+
+        <div
+          v-if="store.attemptMode === 'practice' && currentQuestion && isCurrentChecked && currentFeedback"
+          class="practice-feedback font-ar"
+          :class="currentFeedback.isCorrect ? 'practice-feedback--ok' : 'practice-feedback--wrong'"
+        >
+          <div class="practice-feedback-head">
+            <AppIcon
+              :name="currentFeedback.isCorrect ? 'CheckCircle2' : 'XCircle'"
+              :size="20"
+              :color="currentFeedback.isCorrect ? 'var(--color-success)' : 'var(--color-error)'"
+            />
+            <strong>{{ currentFeedback.isCorrect ? 'إجابة صحيحة!' : 'إجابة غير صحيحة' }}</strong>
+          </div>
+          <p v-if="currentFeedback.explanation || currentQuestion.explanation" class="practice-feedback-body">
+            {{ currentFeedback.explanation || currentQuestion.explanation }}
+          </p>
+        </div>
       </div>
 
       <div class="quiz-actions">
@@ -198,28 +426,69 @@ onUnmounted(() => {
           <span style="margin-inline-start: 4px">السابق</span>
         </AppButton>
 
-        <AppButton
-          v-if="!isLast"
-          @click="store.goNext"
-        >
-          <span style="margin-inline-end: 4px">التالي</span>
-          <AppIcon name="ChevronLeft" :size="18" />
-        </AppButton>
+        <div class="quiz-actions-end">
+          <AppButton
+            v-if="canCheckCurrent"
+            variant="secondary"
+            :loading="checking"
+            @click="handleCheckCurrent"
+          >
+            <AppIcon name="Lightbulb" :size="16" />
+            <span style="margin-inline-start: 4px">تحقق من الإجابة</span>
+          </AppButton>
 
-        <AppButton
-          v-else-if="!submitted"
-          variant="primary"
-          @click="handleSubmit"
-        >
-          تسليم الاختبار
-          <AppIcon name="CheckCircle2" :size="18" style="margin-inline-start: 4px" />
-        </AppButton>
+          <AppButton
+            v-if="!isLast"
+            @click="store.goNext"
+          >
+            <span style="margin-inline-end: 4px">التالي</span>
+            <AppIcon name="ChevronLeft" :size="18" />
+          </AppButton>
 
-        <AppButton v-else @click="reviewMode = false">
-          النتيجة
-        </AppButton>
+          <AppButton
+            v-else-if="!submitted"
+            variant="primary"
+            @click="handleSubmitClick"
+          >
+            تسليم الاختبار
+            <AppIcon name="CheckCircle2" :size="18" style="margin-inline-start: 4px" />
+          </AppButton>
+
+          <AppButton v-else @click="reviewMode = false">
+            النتيجة
+          </AppButton>
+        </div>
       </div>
     </div>
+
+    <AppModal
+      :show="showSubmitConfirm"
+      title="تأكيد تسليم الاختبار"
+      size="sm"
+      @close="showSubmitConfirm = false"
+    >
+      <div class="submit-confirm-body font-ar">
+        <p>قبل تسليم الاختبار، يرجى مراجعة الملاحظات التالية:</p>
+        <ul class="submit-confirm-list">
+          <li v-if="unansweredCount > 0">
+            <AppIcon name="AlertCircle" :size="16" color="var(--color-error)" />
+            <span>لديك <strong>{{ unansweredCount }}</strong> سؤال دون إجابة.</span>
+          </li>
+          <li v-if="flaggedCount > 0">
+            <AppIcon name="Flag" :size="16" color="var(--color-gold)" />
+            <span>لديك <strong>{{ flaggedCount }}</strong> سؤال مؤجّل للمراجعة.</span>
+          </li>
+        </ul>
+      </div>
+      <template #footer>
+        <AppButton variant="secondary" @click="showSubmitConfirm = false">
+          العودة للمراجعة
+        </AppButton>
+        <AppButton variant="primary" @click="doSubmit">
+          تأكيد التسليم
+        </AppButton>
+      </template>
+    </AppModal>
   </div>
 </template>
 
@@ -235,6 +504,48 @@ onUnmounted(() => {
 }
 
 .mb-md { margin-bottom: var(--space-md); }
+
+.practice-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+  padding: var(--space-lg) var(--space-xl);
+  margin-bottom: var(--space-xl);
+  background: color-mix(in srgb, var(--color-gold) 10%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--color-gold) 35%, var(--border-color));
+  border-radius: var(--radius-xl);
+}
+
+.practice-banner-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 240px;
+  flex: 1;
+}
+
+.practice-banner-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-gold) 18%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.practice-banner h2 {
+  font-size: var(--text-h4);
+  color: var(--color-navy);
+  margin-bottom: 2px;
+}
+
+.practice-banner p {
+  font-size: var(--text-body-sm);
+}
 
 .quiz-filters {
   margin-bottom: var(--space-lg);
@@ -336,12 +647,53 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
   padding-bottom: var(--space-sm);
   border-bottom: 1px solid var(--border-color);
 }
 
+.toolbar-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
 .quiz-toolbar h2 {
   font-size: var(--text-h3);
+}
+
+.toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.flag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--border-color);
+  background-color: var(--bg-section);
+  color: var(--text-secondary);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition: all var(--duration-fast);
+}
+
+.flag-btn:hover {
+  border-color: var(--color-gold);
+  color: var(--color-navy);
+}
+
+.flag-btn--active {
+  border-color: var(--color-gold);
+  background-color: color-mix(in srgb, var(--color-gold) 15%, transparent);
+  color: var(--color-navy);
 }
 
 .exit-btn {
@@ -362,12 +714,79 @@ onUnmounted(() => {
   border-radius: var(--radius-xl);
   padding: var(--space-2xl);
   min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.practice-feedback {
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.practice-feedback--ok {
+  background-color: color-mix(in srgb, var(--color-success) 10%, transparent);
+  border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
+}
+
+.practice-feedback--wrong {
+  background-color: color-mix(in srgb, var(--color-error) 10%, transparent);
+  border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
+}
+
+.practice-feedback-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-body-sm);
+}
+
+.practice-feedback-body {
+  font-size: var(--text-body-sm);
+  color: var(--text-secondary);
+  line-height: 1.6;
 }
 
 .quiz-actions {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.quiz-actions-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.submit-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  color: var(--text-primary);
+}
+
+.submit-confirm-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.submit-confirm-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-body-sm);
 }
 
 .results-footer {

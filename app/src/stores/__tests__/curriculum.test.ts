@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import type { User } from '@/types/auth';
+import * as httpClient from '@/services/http/client';
 import { useCurriculumStore } from '@/stores/curriculum';
 
 const COMPLETED_KEY = 'edunor_completed_lessons';
@@ -13,9 +14,11 @@ const LESSON_2_ID = '997595989429';
 const LESSON_3_ID = '772555758918';
 const SECTION_1_ID = '187455309796';
 
-function resetStore() {
+async function resetStore() {
   setActivePinia(createPinia());
-  return useCurriculumStore();
+  const store = useCurriculumStore();
+  await store.hydrateFromApi();
+  return store;
 }
 
 function studentUser(overrides: Partial<User> = {}): User {
@@ -32,8 +35,9 @@ function studentUser(overrides: Partial<User> = {}): User {
 }
 
 describe('curriculum store', () => {
-  beforeEach(() => {
-    resetStore();
+  beforeEach(async () => {
+    vi.restoreAllMocks();
+    await resetStore();
   });
 
   it('exposes stages from the bundled catalog', () => {
@@ -181,5 +185,50 @@ describe('curriculum store', () => {
     const c = useCurriculumStore();
     expect(c.totalSubjects).toBeGreaterThan(0);
     expect(c.totalLessons).toBeGreaterThan(c.totalSubjects);
+  });
+
+  it('hydrates from /api/v1/catalog/active without writing bloated localStorage cache', async () => {
+    localStorage.setItem('edunor_catalog_cache', '{"stale":true}');
+    localStorage.setItem('edunor_catalog_cache_time', '12345');
+
+    vi.spyOn(httpClient, 'getApiBase').mockReturnValue('http://localhost:3001');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => ({
+            config: {
+              activeGrades: [{ stage: 'secondary', grade: 'الصف الثالث الثانوي' }],
+              questionBankOnlyMode: true
+            },
+            stages: [
+              {
+                id: 'stage_secondary',
+                name: 'ثانوي',
+                slug: 'secondary',
+                order: 3,
+                grades: []
+              }
+            ],
+            questionCounts: {
+              total: 25,
+              bySubject: { s1: 25 },
+              byChapter: {},
+              byLesson: {}
+            }
+          })
+        } as Response)
+      )
+    );
+
+    const c = useCurriculumStore();
+    await c.hydrateFromApi();
+
+    expect(c.stages).toHaveLength(1);
+    expect(c.activeGradesConfig?.activeGrades).toHaveLength(1);
+    expect(c.questionCounts.total).toBe(25);
+    expect(localStorage.getItem('edunor_catalog_cache')).toBeNull();
+    expect(localStorage.getItem('edunor_catalog_cache_time')).toBeNull();
   });
 });

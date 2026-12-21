@@ -4,7 +4,6 @@ import type { SubjectInfo, LessonInfo } from '@/types/course';
 import { audit } from '@/lib/audit';
 import { fetchAdminSnapshot, saveAdminSnapshot } from '@/services/adminSystemService';
 import { getApiBase } from '@/services/http/client';
-import curriculumData from '@/fixtures/demo-catalog/generated/curriculum.json';
 
 const STORAGE_KEY = 'edunor.admin.content';
 
@@ -26,9 +25,23 @@ function readStorage(): ContentStore {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw) as ContentStore;
-  } catch {}
+  } catch {
+    /* ignore */
+  }
+  return { subjects: [], lessons: [] };
+}
 
-  // Seed from curriculum data
+async function seedFromFallbackCatalog(): Promise<ContentStore> {
+  const mod = await import('@/fixtures/demo-catalog/generated/curriculum.json');
+  const curriculumData = mod.default as {
+    stages: Array<{
+      grades: Array<{
+        terms: Array<{
+          subjects: Array<SubjectInfo & { lessons: LessonInfo[] }>;
+        }>;
+      }>;
+    }>;
+  };
   const subjects: AdminSubject[] = [];
   const lessons: AdminLesson[] = [];
 
@@ -68,14 +81,25 @@ export const useAdminContentStore = defineStore('adminContent', () => {
 
   async function fetchContent() {
     if (!getApiBase()) {
-      data.value = readStorage();
+      const stored = readStorage();
+      if (stored.subjects.length || stored.lessons.length) {
+        data.value = stored;
+      } else {
+        data.value = await seedFromFallbackCatalog();
+      }
       return;
     }
     loading.value = true;
     try {
       const remote = await fetchAdminSnapshot<ContentStore>('content');
       if (remote) data.value = remote;
-      else await saveAdminSnapshot('content', data.value);
+      else if (data.value.subjects.length || data.value.lessons.length) {
+        await saveAdminSnapshot('content', data.value);
+      } else {
+        const seeded = await seedFromFallbackCatalog();
+        data.value = seeded;
+        await saveAdminSnapshot('content', seeded);
+      }
     } finally {
       loading.value = false;
     }

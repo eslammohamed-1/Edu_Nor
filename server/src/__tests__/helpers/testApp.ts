@@ -7,6 +7,13 @@ import { authPlugin } from '../../plugins/auth.js';
 import { authRoutes } from '../../routes/auth.js';
 import { adminUsersRoutes } from '../../routes/admin/users.js';
 import { quizAttemptsRoutes } from '../../routes/quiz-attempts.js';
+import { meQuizHistoryRoutes } from '../../routes/me/quiz-history.js';
+import { catalogRoutes } from '../../routes/catalog.js';
+import { adminSystemRoutes } from '../../routes/admin/system.js';
+import { adminQuestionBankRoutes } from '../../routes/admin/question-bank.js';
+import { adminAnalyticsRoutes } from '../../routes/admin/analytics.js';
+import { subscriptionsRoutes } from '../../routes/subscriptions.js';
+import { adminSubscriptionsRoutes } from '../../routes/admin/subscriptions.js';
 import type { Env } from '../../env.js';
 import type { FastifyInstance } from 'fastify';
 
@@ -40,8 +47,15 @@ export async function buildTestApp(): Promise<{ app: FastifyInstance; env: Env }
   });
 
   await app.register(authRoutes, { prefix: '/api/v1/auth', env });
+  await app.register(catalogRoutes, { prefix: '/api/v1' });
+  await app.register(subscriptionsRoutes, { prefix: '/api/v1', env });
   await app.register(adminUsersRoutes, { prefix: '/api/v1/admin/users' });
+  await app.register(adminQuestionBankRoutes, { prefix: '/api/v1/admin/question-bank' });
+  await app.register(adminSubscriptionsRoutes, { prefix: '/api/v1/admin/subscriptions', env });
+  await app.register(adminAnalyticsRoutes, { prefix: '/api/v1/admin' });
+  await app.register(adminSystemRoutes, { prefix: '/api/v1/admin', env });
   await app.register(quizAttemptsRoutes, { prefix: '/api/v1' });
+  await app.register(meQuizHistoryRoutes, { prefix: '/api/v1' });
 
   await app.ready();
   return { app, env };

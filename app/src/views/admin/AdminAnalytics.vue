@@ -1,55 +1,117 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import StatCard from '@/components/admin/shared/StatCard.vue';
+import KpiChart from '@/components/admin/analytics/KpiChart.vue';
 import { useAdminUsersStore } from '@/stores/admin/adminUsers';
-import { useAdminContentStore } from '@/stores/admin/adminContent';
-import { useAdminQuizzesStore } from '@/stores/admin/adminQuizzes';
+import { getApiBase } from '@/services/http/client';
+import {
+  fetchAdminAnalyticsOverview,
+  type AdminAnalyticsOverview
+} from '@/services/adminSystemService';
 import AppIcon from '@/components/common/AppIcon.vue';
+import AppBadge from '@/components/common/AppBadge.vue';
 import { downloadCSV, toCSV } from '@/lib/csv';
-import { seededSeries } from '@/lib/chartSeed';
 
 const usersStore = useAdminUsersStore();
-const contentStore = useAdminContentStore();
-const quizzesStore = useAdminQuizzesStore();
+const hasRemoteApi = computed(() => Boolean(getApiBase()));
 
 const range = ref<'7d' | '30d' | '90d'>('30d');
+const loading = ref(false);
+const overview = ref<AdminAnalyticsOverview | null>(null);
 
-// Mock chart data
-const signupData = computed(() => {
-  const days = range.value === '7d' ? 7 : range.value === '30d' ? 30 : 90;
-  const seed = usersStore.totalUsers + 404;
-  return seededSeries(days, seed, 12, 1).map((value, i) => ({ day: i + 1, value }));
+function rangeToDays(r: '7d' | '30d' | '90d'): 7 | 30 | 90 {
+  if (r === '7d') return 7;
+  if (r === '90d') return 90;
+  return 30;
+}
+
+async function loadOverview() {
+  if (!hasRemoteApi.value) return;
+  loading.value = true;
+  try {
+    overview.value = await fetchAdminAnalyticsOverview(rangeToDays(range.value));
+  } finally {
+    loading.value = false;
+  }
+}
+
+watch(range, () => {
+  void loadOverview();
 });
 
-const maxSignups = computed(() => Math.max(...signupData.value.map(d => d.value), 1));
+onMounted(() => {
+  void loadOverview();
+});
 
-// Grade distribution
+const totalStudents = computed(() =>
+  overview.value
+    ? overview.value.totals.students
+    : usersStore.users.filter((u) => u.role === 'student').length
+);
+
 const gradeDistrib = computed(() => {
+  if (overview.value) return overview.value.gradeDistribution;
   const counts: Record<string, number> = {};
-  usersStore.users.forEach(u => {
+  usersStore.users.forEach((u) => {
     const g = u.grade || 'غير محدد';
     counts[g] = (counts[g] || 0) + 1;
   });
-  return Object.entries(counts).slice(0, 5).map(([grade, count]) => ({ grade, count }));
+  return Object.entries(counts)
+    .slice(0, 5)
+    .map(([grade, count]) => ({ grade, count }));
 });
 
-const totalStudents = computed(() => usersStore.users.filter(u => u.role === 'student').length);
+const signupValues = computed(() =>
+  overview.value ? overview.value.dailySeries.map((d) => d.signups) : []
+);
+
+const attemptValues = computed(() =>
+  overview.value ? overview.value.dailySeries.map((d) => d.attempts) : []
+);
+
+const funnelSteps = computed(() => {
+  const f = overview.value?.funnel ?? {
+    registered: totalStudents.value,
+    startedPractice: 0,
+    completedAttempt: 0,
+    earnedCertificate: 0
+  };
+  return [
+    { label: 'التسجيل', value: f.registered, icon: 'UserPlus' },
+    { label: 'بدأ تدريب / اختبار', value: f.startedPractice, icon: 'Play' },
+    { label: 'أكمل محاولة', value: f.completedAttempt, icon: 'ClipboardList' },
+    { label: 'حصل على شهادة', value: f.earnedCertificate, icon: 'Award' }
+  ];
+});
+
+function gradeBarWidth(count: number): string {
+  const denom = Math.max(totalStudents.value, ...gradeDistrib.value.map((g) => g.count), 1);
+  return `${Math.round((count / denom) * 100)}%`;
+}
+
+function difficultyLabel(d: string): string {
+  if (d === 'easy') return 'سهل';
+  if (d === 'hard') return 'صعب';
+  return 'متوسط';
+}
 
 function exportReport() {
-  const rows = usersStore.users.map(u => ({
-    name: u.name, email: u.email, role: u.role, grade: u.grade || '', createdAt: u.createdAt
+  const rows = usersStore.users.map((u) => ({
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    grade: u.grade || '',
+    createdAt: u.createdAt
   }));
-  downloadCSV(`report-${new Date().toISOString().slice(0, 10)}.csv`,
-    toCSV(rows as Record<string, unknown>[], ['name', 'email', 'role', 'grade', 'createdAt']));
+  downloadCSV(
+    `report-${new Date().toISOString().slice(0, 10)}.csv`,
+    toCSV(rows as Record<string, unknown>[], ['name', 'email', 'role', 'grade', 'createdAt'])
+  );
 }
 
 function exportReportPdf() {
   window.print();
 }
-
-// SVG bar chart helpers
-const BAR_H = 80;
-function barHeight(val: number) { return (val / maxSignups.value) * BAR_H; }
 </script>
 
 <template>
@@ -58,7 +120,13 @@ function barHeight(val: number) { return (val / maxSignups.value) * BAR_H; }
       <h2 class="font-ar">الإحصائيات والتقارير</h2>
       <div class="header-actions">
         <div class="range-btns">
-          <button v-for="r in ['7d', '30d', '90d']" :key="r" class="range-btn font-ar" :class="{ active: range === r }" @click="range = r as '7d'|'30d'|'90d'">
+          <button
+            v-for="r in (['7d', '30d', '90d'] as const)"
+            :key="r"
+            class="range-btn font-ar"
+            :class="{ active: range === r }"
+            @click="range = r"
+          >
             {{ r === '7d' ? '7 أيام' : r === '30d' ? '30 يوم' : '90 يوم' }}
           </button>
         </div>
@@ -71,69 +139,138 @@ function barHeight(val: number) { return (val / maxSignups.value) * BAR_H; }
       </div>
     </div>
 
+    <p v-if="!hasRemoteApi" class="offline-hint font-ar">
+      اتصل بالخادم (`VITE_API_BASE_URL`) لعرض الإحصائيات الحيّة من قاعدة البيانات.
+    </p>
+
     <!-- KPIs -->
     <div class="stats-grid">
-      <StatCard title="إجمالي الطلاب" :value="totalStudents" icon="Users" color="#1E3A5F" />
-      <StatCard title="المواد المنشورة" :value="contentStore.subjects.length" icon="BookOpen" color="#F4A825" />
-      <StatCard title="الكورسات النشطة" :value="contentStore.publishedCourses.length" icon="GraduationCap" color="#2EC4B6" />
-      <StatCard title="الاختبارات المنشورة" :value="quizzesStore.publishedQuizzes.length" icon="ClipboardList" color="#27AE60" />
+      <StatCard
+        title="إجمالي الطلاب"
+        :value="totalStudents"
+        icon="Users"
+        color="#1E3A5F"
+        :loading="loading"
+      />
+      <StatCard
+        title="الأسئلة المنشورة"
+        :value="overview?.totals.questionsPublished ?? 0"
+        icon="Database"
+        color="#F4A825"
+        :delta="overview ? `${overview.totals.questionsDraft} مسودة` : undefined"
+        :loading="loading"
+      />
+      <StatCard
+        title="المحاولات المكتملة"
+        :value="overview?.totals.attemptsCompleted ?? 0"
+        icon="ListChecks"
+        color="#2EC4B6"
+        :delta="overview ? `من ${overview.totals.attemptsTotal} محاولة` : undefined"
+        :loading="loading"
+      />
+      <StatCard
+        title="متوسط الدرجات"
+        :value="overview && overview.totals.attemptsCompleted > 0 ? `${overview.totals.avgScorePct}%` : '—'"
+        icon="Percent"
+        color="#27AE60"
+        :delta="overview && overview.totals.attemptsCompleted > 0 ? `نسبة النجاح ${overview.totals.passRatePct}%` : undefined"
+        :loading="loading"
+      />
     </div>
 
-    <!-- Charts Row -->
+    <!-- Real Daily Charts -->
     <div class="charts-row">
-      <!-- Signups Chart -->
-      <div class="chart-card">
-        <h3 class="font-ar chart-title">تسجيلات المستخدمين (آخر {{ range === '7d' ? 7 : range === '30d' ? 30 : 90 }} يوم)</h3>
-        <div class="bar-chart" dir="ltr">
-          <svg :width="signupData.length * 12" :height="BAR_H + 20" viewBox="0 0 400 100" preserveAspectRatio="none">
-            <g v-for="(d, i) in signupData" :key="i">
-              <rect
-                :x="(i / signupData.length) * 400"
-                :y="BAR_H - barHeight(d.value)"
-                :width="(1 / signupData.length) * 390"
-                :height="barHeight(d.value)"
-                fill="var(--color-navy)"
-                rx="2"
-                opacity="0.8"
-              />
-            </g>
-          </svg>
-        </div>
-        <p class="chart-note font-ar">{{ signupData.reduce((a, b) => a + b.value, 0) }} تسجيل تقريبي</p>
-      </div>
+      <KpiChart
+        :title="`تسجيلات المستخدمين (آخر ${rangeToDays(range)} يوم)`"
+        type="bar"
+        :values="signupValues"
+        color="var(--color-navy)"
+        unit-label="تسجيل فعلي"
+      />
+      <KpiChart
+        :title="`محاولات التدريب والاختبار (آخر ${rangeToDays(range)} يوم)`"
+        type="bar"
+        :values="attemptValues"
+        color="var(--color-gold)"
+        unit-label="محاولة فعلية"
+      />
+    </div>
 
-      <!-- Grade Distribution -->
+    <!-- Distribution & Difficulty -->
+    <div class="charts-row">
       <div class="chart-card">
         <h3 class="font-ar chart-title">توزيع الطلاب حسب الصف</h3>
         <div class="dist-list">
           <div v-for="item in gradeDistrib" :key="item.grade" class="dist-row">
             <span class="dist-label font-ar">{{ item.grade }}</span>
             <div class="dist-bar-wrap">
-              <div class="dist-bar" :style="`width: ${(item.count / totalStudents) * 100}%`"></div>
+              <div class="dist-bar" :style="{ width: gradeBarWidth(item.count) }"></div>
             </div>
             <span class="dist-count font-en">{{ item.count }}</span>
           </div>
           <p v-if="!gradeDistrib.length" class="font-ar empty">لا توجد بيانات</p>
         </div>
       </div>
+
+      <div class="chart-card">
+        <h3 class="font-ar chart-title">توزيع بنك الأسئلة حسب الصعوبة</h3>
+        <div v-if="overview" class="diff-grid">
+          <div class="diff-box diff-box--easy">
+            <span class="font-ar">سهل</span>
+            <strong class="font-en">{{ overview.questionBankByDifficulty.easy }}</strong>
+          </div>
+          <div class="diff-box diff-box--medium">
+            <span class="font-ar">متوسط</span>
+            <strong class="font-en">{{ overview.questionBankByDifficulty.medium }}</strong>
+          </div>
+          <div class="diff-box diff-box--hard">
+            <span class="font-ar">صعب</span>
+            <strong class="font-en">{{ overview.questionBankByDifficulty.hard }}</strong>
+          </div>
+        </div>
+        <p v-else class="font-ar empty">لا توجد بيانات</p>
+      </div>
     </div>
 
-    <!-- Funnel -->
+    <!-- Real Funnel -->
     <div class="funnel-card">
-      <h3 class="font-ar chart-title">قمع الاشتراك</h3>
+      <h3 class="font-ar chart-title">قمع التعلّم الفعلي</h3>
       <div class="funnel">
-        <div class="funnel-step" v-for="(step, i) in [
-          { label: 'التسجيل', value: usersStore.totalUsers, icon: 'UserPlus' },
-          { label: 'أول درس', value: Math.floor(usersStore.totalUsers * 0.75), icon: 'Play' },
-          { label: 'أول اختبار', value: Math.floor(usersStore.totalUsers * 0.5), icon: 'ClipboardList' },
-          { label: 'إكمال كورس', value: Math.floor(usersStore.totalUsers * 0.3), icon: 'Award' }
-        ]" :key="i">
+        <div class="funnel-step" v-for="(step, i) in funnelSteps" :key="i">
           <AppIcon :name="step.icon" :size="20" color="var(--color-navy)" />
           <p class="step-label font-ar">{{ step.label }}</p>
           <p class="step-value font-en">{{ step.value }}</p>
-          <div class="step-bar" :style="`width: ${usersStore.totalUsers > 0 ? (step.value / usersStore.totalUsers) * 100 : 0}%`"></div>
+          <div
+            class="step-bar"
+            :style="{
+              width: totalStudents > 0 ? `${Math.round((step.value / totalStudents) * 100)}%` : '0%'
+            }"
+          ></div>
         </div>
       </div>
+    </div>
+
+    <!-- Hardest Questions -->
+    <div class="chart-card">
+      <h3 class="font-ar chart-title">أصعب الأسئلة (الأكثر خطأً بين الطلاب)</h3>
+      <div v-if="overview && overview.hardestQuestions.length > 0" class="hard-list">
+        <div v-for="q in overview.hardestQuestions" :key="q.questionId" class="hard-row">
+          <div class="hard-main">
+            <p class="hard-stem font-ar">{{ q.stem }}</p>
+            <div class="hard-meta">
+              <AppBadge
+                :variant="q.difficulty === 'hard' ? 'danger' : q.difficulty === 'medium' ? 'warning' : 'success'"
+                size="sm"
+              >
+                {{ difficultyLabel(q.difficulty) }}
+              </AppBadge>
+              <span class="font-ar muted">{{ q.wrong }} خطأ من {{ q.attempts }} محاولة</span>
+            </div>
+          </div>
+          <AppBadge variant="danger">{{ q.wrongRatePct }}% خطأ</AppBadge>
+        </div>
+      </div>
+      <p v-else class="font-ar empty">لا توجد إحصائيات أخطاء كافية بعد.</p>
     </div>
   </div>
 </template>
@@ -146,6 +283,7 @@ function barHeight(val: number) { return (val / maxSignups.value) * BAR_H; }
 .range-btns { display: flex; gap: 0.25rem; background: var(--bg-section); border-radius: var(--radius-full); padding: 3px; }
 .range-btn { padding: 0.35rem 0.875rem; border: none; background: none; border-radius: var(--radius-full); cursor: pointer; font-size: 0.8125rem; color: var(--text-secondary); transition: all var(--duration-fast); }
 .range-btn.active { background: var(--bg-card); color: var(--color-navy); font-weight: 700; box-shadow: var(--shadow-sm); }
+.offline-hint { font-size: 0.8125rem; color: var(--text-muted); }
 
 .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-md); }
 @media (max-width: 1024px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
@@ -156,23 +294,34 @@ function barHeight(val: number) { return (val / maxSignups.value) * BAR_H; }
 
 .chart-card, .funnel-card { background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border-color); padding: var(--space-lg); }
 .chart-title { font-size: var(--text-h4); color: var(--text-primary); margin-bottom: var(--space-md); }
-.bar-chart { overflow-x: auto; margin-bottom: 0.5rem; }
-.bar-chart svg { display: block; width: 100%; height: 80px; }
-.chart-note { font-size: 0.75rem; color: var(--text-muted); text-align: center; }
 
 .dist-list { display: flex; flex-direction: column; gap: 0.75rem; }
 .dist-row { display: flex; align-items: center; gap: 0.75rem; }
 .dist-label { font-size: 0.8125rem; color: var(--text-secondary); min-width: 120px; text-align: right; }
 .dist-bar-wrap { flex: 1; height: 8px; background: var(--bg-section); border-radius: var(--radius-full); overflow: hidden; }
 .dist-bar { height: 100%; background: var(--color-navy); border-radius: var(--radius-full); transition: width 0.5s var(--ease-smooth); }
-.dist-count { font-size: 0.8125rem; color: var(--text-muted); min-width: 20px; text-align: center; }
+.dist-count { font-size: 0.8125rem; color: var(--text-muted); min-width: 24px; text-align: center; }
 .empty { color: var(--text-muted); text-align: center; padding: var(--space-lg); }
 
+.diff-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-md); }
+.diff-box { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--space-lg); border-radius: var(--radius-lg); background: var(--bg-section); }
+.diff-box strong { font-size: 1.75rem; color: var(--text-primary); }
+.diff-box--easy { border-top: 3px solid var(--color-success); }
+.diff-box--medium { border-top: 3px solid var(--color-gold); }
+.diff-box--hard { border-top: 3px solid var(--color-error); }
+
 .funnel { display: flex; gap: var(--space-md); flex-wrap: wrap; }
-.funnel-step { flex: 1; min-width: 120px; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: var(--space-md); background: var(--bg-section); border-radius: var(--radius-lg); }
+.funnel-step { flex: 1; min-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: var(--space-md); background: var(--bg-section); border-radius: var(--radius-lg); }
 .step-label { font-size: 0.8125rem; color: var(--text-secondary); text-align: center; }
 .step-value { font-size: 1.5rem; font-weight: 700; color: var(--text-primary); }
 .step-bar { height: 4px; background: var(--color-gold); border-radius: var(--radius-full); margin-top: 0.25rem; min-width: 4px; transition: width 0.5s; }
+
+.hard-list { display: flex; flex-direction: column; gap: var(--space-sm); }
+.hard-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md); border-radius: var(--radius-lg); background: var(--bg-section); }
+.hard-main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
+.hard-stem { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
+.hard-meta { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: 0.75rem; }
+.muted { color: var(--text-muted); }
 
 .btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: none; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all var(--duration-fast); }
 .btn-outline { background: none; border: 1.5px solid var(--border-color); color: var(--text-secondary); }

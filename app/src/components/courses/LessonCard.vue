@@ -8,6 +8,8 @@ interface Props {
   completed?: boolean;
   /** 0–100؛ عند غيابها لا يُعرض شريط التقدّم */
   progressPercent?: number;
+  questionCount?: number;
+  masteryPct?: number | null;
   active?: boolean;
   index?: number;
 }
@@ -37,7 +39,7 @@ function formatDuration(minutes: number): string {
       </div>
 
       <div class="lesson-type">
-        <AppIcon :name="iconForType(lesson.type)" :size="20" :color="active ? 'var(--color-gold)' : 'var(--color-navy)'" />
+        <AppIcon :name="questionCount && questionCount > 0 ? 'HelpCircle' : iconForType(lesson.type)" :size="20" :color="active ? 'var(--color-gold)' : 'var(--color-navy)'" />
       </div>
 
       <div class="lesson-body">
@@ -47,9 +49,18 @@ function formatDuration(minutes: number): string {
         </p>
       </div>
 
-      <div class="lesson-meta">
-        <AppIcon name="Clock" :size="14" />
-        <span class="font-ar">{{ formatDuration(lesson.duration) }}</span>
+      <div class="lesson-meta font-ar">
+        <span v-if="masteryPct != null" class="mastery-chip">
+          إتقان {{ masteryPct }}%
+        </span>
+        <span v-if="questionCount != null" class="q-chip">
+          <AppIcon name="HelpCircle" :size="14" />
+          {{ questionCount }} سؤال
+        </span>
+        <span v-else-if="lesson.duration > 0" class="dur-chip">
+          <AppIcon name="Clock" :size="14" />
+          {{ formatDuration(lesson.duration) }}
+        </span>
       </div>
     </div>
 
@@ -141,10 +152,30 @@ function formatDuration(minutes: number): string {
 .lesson-meta {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-xxs);
+  gap: var(--space-sm);
   font-size: var(--text-caption);
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+.q-chip,
+.dur-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.q-chip {
+  color: var(--color-navy);
+  font-weight: var(--weight-semibold);
+}
+
+.mastery-chip {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-teal) 14%, transparent);
+  color: var(--color-teal);
+  font-weight: var(--weight-semibold);
 }
 
 .lesson-progress {

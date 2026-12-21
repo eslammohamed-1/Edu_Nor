@@ -81,27 +81,28 @@ export function gradeAnswer(q: AnyQuestion, selected: string | null): boolean {
     case 'frq':
     case 'input':
     case 'counting': {
-      if (!('answer' in q)) return false;
+      if (!('answer' in q) || typeof q.answer !== 'string') return false;
       return normalizeAnswerText(selected) === normalizeAnswerText(q.answer);
     }
 
     case 'matching': {
-      if (!('pairs' in q)) return false;
+      if (!('pairs' in q) || !Array.isArray(q.pairs)) return false;
       try {
         const userPairs = JSON.parse(selected) as Record<string, string>;
-        return q.pairs.every((p) => userPairs[p.id] === p.right);
+        return q.pairs.every((p) => typeof p.right === 'string' && userPairs[p.id] === p.right);
       } catch {
         return false;
       }
     }
 
     case 'puzzle': {
-      if (!('solution' in q)) return false;
+      if (!('solution' in q) || !Array.isArray(q.solution)) return false;
+      const sol = q.solution;
       try {
         const userSolution = JSON.parse(selected) as string[];
         return (
-          userSolution.length === q.solution.length &&
-          userSolution.every((id, idx) => id === q.solution[idx])
+          userSolution.length === sol.length &&
+          userSolution.every((id, idx) => id === sol[idx])
         );
       } catch {
         return false;
@@ -177,7 +178,7 @@ export function isAnswerComplete(q: AnyQuestion, selected: string | null | undef
       try {
         const a = JSON.parse(t) as unknown;
         if (!Array.isArray(a)) return false;
-        const n = q.type === 'ordering' ? q.choices.length : q.solution.length;
+        const n = q.type === 'ordering' ? q.choices.length : q.pieces.length;
         return a.length === n && a.every((x) => x != null && String(x).trim() !== '');
       } catch {
         return false;

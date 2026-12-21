@@ -34,7 +34,17 @@ const envSchema = z.object({
   S3_ACCESS_KEY: z.string().optional(),
   S3_SECRET_KEY: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
-  S3_USE_PATH_STYLE: z.coerce.boolean().default(true)
+  S3_USE_PATH_STYLE: z.coerce.boolean().default(true),
+  /** حد الأسئلة اليومي المجاني (يمكن تعديله لاحقاً من لوحة الأدمن) */
+  PAYWALL_FREE_DAILY_QUESTIONS: z.coerce.number().int().min(0).default(15),
+  /** إعدادات Paymob Accept (اختيارية حتى التفعيل الفعلي) */
+  PAYMOB_API_KEY: z.string().optional(),
+  PAYMOB_INTEGRATION_ID: z.string().optional(),
+  PAYMOB_IFRAME_ID: z.string().optional(),
+  PAYMOB_HMAC_SECRET: z.string().optional(),
+  /** بيانات محفظة Vodafone Cash الافتراضية للتحويل اليدوي */
+  VODAFONE_CASH_WALLET: z.string().optional(),
+  VODAFONE_CASH_INSTRUCTIONS: z.string().optional()
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -14,24 +14,38 @@ export default defineConfig(({ command }) => ({
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
+      workbox: {
+        globIgnores: ['**/curriculum-*.js'],
+        navigateFallbackDenylist: [/^\/api\//]
+      },
       manifest: {
         name: 'إديو نور',
         short_name: 'إديو نور',
-        description: 'منصة تعليمية متكاملة للطلاب',
-        theme_color: '#0F172A',
+        description: 'منصة بنك الأسئلة والتدريب الذكي للطلاب',
+        lang: 'ar',
+        dir: 'rtl',
+        theme_color: '#1E3A5F',
         background_color: '#0F172A',
         display: 'standalone',
         icons: [
           {
             src: 'icon-192.png',
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
           },
           {
             src: 'icon-512.png',
             sizes: '512x512',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
+          },
+          {
+            src: 'icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       }

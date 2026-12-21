@@ -302,10 +302,109 @@ describe('quiz attempts routes (supertest)', () => {
     expect(res.status).toBe(200);
     expect(res.body.passed).toBe(true);
     expect(res.body.percentage).toBe(100);
+    expect(res.body.results).toHaveLength(1);
+    expect(res.body.results[0].isCorrect).toBe(true);
+    expect(res.body.reviewQuestions).toHaveLength(1);
 
     await vi.waitFor(() => {
       expect(vi.mocked(awardQuizPass)).toHaveBeenCalled();
     });
     expect(vi.mocked(tryIssueQuizPassCertificate)).toHaveBeenCalled();
+  });
+
+  it('PATCH .../answer returns 409 ATTEMPT_EXPIRED when exam timer elapsed', async () => {
+    prismaMock.quizAttempt.findUnique.mockResolvedValue(
+      baseAttempt({
+        mode: 'exam',
+        expiresAt: new Date(Date.now() - 60_000)
+      } as Partial<QuizAttempt>)
+    );
+
+    const res = await supertest(app.server)
+      .patch('/api/v1/quiz-attempts/att-1/answer')
+      .set('Authorization', `Bearer ${bearer}`)
+      .send({
+        questionId: 'q1',
+        payload: { v: 1, kind: 'raw', value: 'right' }
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('ATTEMPT_EXPIRED');
+  });
+
+  it('PATCH .../flags persists flagged question ids', async () => {
+    prismaMock.quizAttempt.findUnique.mockResolvedValue(baseAttempt());
+    prismaMock.quizAttempt.update.mockResolvedValue(baseAttempt());
+
+    const res = await supertest(app.server)
+      .patch('/api/v1/quiz-attempts/att-1/flags')
+      .set('Authorization', `Bearer ${bearer}`)
+      .send({ flaggedQuestionIds: ['q1', 'q1', 'q2'] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.flaggedQuestionIds).toEqual(['q1', 'q2']);
+    expect(prismaMock.quizAttempt.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { flaggedQuestionIdsJson: JSON.stringify(['q1', 'q2']) }
+      })
+    );
+  });
+
+  it('POST .../check rejects exam mode and returns immediate feedback in practice mode', async () => {
+    prismaMock.quizAttempt.findUnique.mockResolvedValue(
+      baseAttempt({ mode: 'exam' } as Partial<QuizAttempt>)
+    );
+    const examRes = await supertest(app.server)
+      .post('/api/v1/quiz-attempts/att-1/check')
+      .set('Authorization', `Bearer ${bearer}`)
+      .send({
+        questionId: 'q1',
+        payload: { v: 1, kind: 'raw', value: 'right' }
+      });
+    expect(examRes.status).toBe(400);
+
+    prismaMock.quizAttempt.findUnique.mockResolvedValue(
+      baseAttempt({ mode: 'practice' } as Partial<QuizAttempt>)
+    );
+    prismaMock.quizAttemptAnswer.findFirst.mockResolvedValue(null);
+    prismaMock.quizAttemptAnswer.create.mockResolvedValue({} as QuizAttemptAnswer);
+    prismaMock.questionBankItem.findMany.mockResolvedValue([]);
+
+    const practiceRes = await supertest(app.server)
+      .post('/api/v1/quiz-attempts/att-1/check')
+      .set('Authorization', `Bearer ${bearer}`)
+      .send({
+        questionId: 'q1',
+        payload: { v: 1, kind: 'raw', value: 'right' }
+      });
+
+    expect(practiceRes.status).toBe(200);
+    expect(practiceRes.body.questionId).toBe('q1');
+    expect(practiceRes.body.isCorrect).toBe(true);
+    expect(practiceRes.body.reviewQuestion).toBeTruthy();
+  });
+
+  it('POST .../submit sets timedOut=true when submitted after expiresAt', async () => {
+    prismaMock.quizAttempt.findUnique.mockResolvedValue(
+      baseAttempt({
+        mode: 'exam',
+        expiresAt: new Date(Date.now() - 10_000),
+        answers: []
+      } as Partial<QuizAttempt> & { answers: QuizAttemptAnswer[] })
+    );
+    prismaMock.quizAttemptAnswer.findFirst.mockResolvedValue(null);
+    prismaMock.quizAttemptAnswer.create.mockResolvedValue({} as QuizAttemptAnswer);
+    prismaMock.quizAttempt.update.mockResolvedValue(baseAttempt({ finishedAt: new Date() }));
+    prismaMock.questionBankItem.findMany.mockResolvedValue([]);
+
+    const res = await supertest(app.server)
+      .post('/api/v1/quiz-attempts/att-1/submit')
+      .set('Authorization', `Bearer ${bearer}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.timedOut).toBe(true);
+    expect(res.body.results).toHaveLength(1);
+    expect(res.body.reviewQuestions).toHaveLength(1);
   });
 });

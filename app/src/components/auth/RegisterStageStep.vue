@@ -1,11 +1,23 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { Stage } from '@/types/course';
 import { STAGE_OPTIONS } from '@/config/educationTracks';
+import { useCurriculumStore } from '@/stores/curriculum';
 
 defineEmits<{
   select: [stage: Stage];
   back: [];
 }>();
+
+const curriculumStore = useCurriculumStore();
+
+const stageItems = computed(() => {
+  const active = curriculumStore.activeGradesConfig?.activeGrades ?? [];
+  return STAGE_OPTIONS.map((s) => ({
+    ...s,
+    enabled: active.length === 0 || active.some((e) => e.stage === s.id)
+  }));
+});
 </script>
 
 <template>
@@ -15,9 +27,16 @@ defineEmits<{
     </button>
     <p class="prompt font-ar">رائع! اختر مرحلتك:</p>
     <ul class="choice-list" role="list">
-      <li v-for="s in STAGE_OPTIONS" :key="s.id">
-        <button type="button" class="choice-btn font-ar" @click="$emit('select', s.id)">
-          {{ s.label }}
+      <li v-for="s in stageItems" :key="s.id">
+        <button
+          type="button"
+          class="choice-btn font-ar"
+          :class="{ 'choice-btn--disabled': !s.enabled }"
+          :disabled="!s.enabled"
+          @click="s.enabled && $emit('select', s.id)"
+        >
+          <span>{{ s.label }}</span>
+          <span v-if="!s.enabled" class="soon-badge">قريباً</span>
         </button>
       </li>
     </ul>
@@ -71,10 +90,26 @@ defineEmits<{
   font-weight: var(--weight-semibold);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
   transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
 }
-.choice-btn:hover {
+.choice-btn:hover:not(:disabled) {
   border-color: var(--color-gold);
   box-shadow: var(--shadow-md);
+}
+.choice-btn--disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.soon-badge {
+  font-size: 0.75rem;
+  font-weight: var(--weight-medium);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--bg-section);
+  color: var(--text-muted);
 }
 </style>

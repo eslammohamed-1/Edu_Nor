@@ -9,6 +9,11 @@ import { toPublicUser } from '../../lib/user-mapper.js';
 import { writeAuditLog } from '../../lib/audit.js';
 import { applyContentSnapshotToDatabase } from '../../lib/catalog-content.js';
 import { assertValidAdminQuizzesPayload } from '../../lib/quiz-content.js';
+import {
+  activeGradesConfigSchema,
+  getActiveGradesConfig,
+  saveActiveGradesConfig
+} from '../../lib/active-grades.js';
 import { errorSchema, okTrueSchema, publicUserSchema } from '../../lib/openapi-schemas.js';
 
 const snapshotKeys = new Set(['content', 'quizzes', 'settings']);
@@ -195,24 +200,6 @@ export const adminSystemRoutes: FastifyPluginAsync<{ env: Env }> = async (app, {
     }
   );
 
-  app.delete(
-    '/audit',
-    {
-      schema: {
-        response: {
-          204: { type: 'null' },
-          400: errorSchema
-        }
-      }
-    },
-    async (req, reply) => {
-      await prisma.auditLog.deleteMany();
-      const actor = await actorFromRequest(req);
-      await writeAuditLog(req, 'audit.clear', actor, { type: 'audit', id: 'all' });
-      return reply.status(204).send();
-    }
-  );
-
   app.get(
     '/sessions',
     {
@@ -329,6 +316,99 @@ export const adminSystemRoutes: FastifyPluginAsync<{ env: Env }> = async (app, {
         accessToken,
         impersonatedBy: actor.id
       });
+    }
+  );
+
+  app.get(
+    '/active-grades',
+    {
+      schema: {
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              config: { type: 'object', additionalProperties: true },
+              availableGrades: {
+                type: 'array',
+                items: { type: 'object', additionalProperties: true }
+              }
+            },
+            required: ['config', 'availableGrades']
+          }
+        }
+      }
+    },
+    async (_req, reply) => {
+      const config = await getActiveGradesConfig();
+      const courseGroups = await prisma.course.groupBy({
+        by: ['stage', 'grade'],
+        where: { published: true },
+        _count: { _all: true }
+      });
+
+      const qCountMap = new Map<string, number>();
+      try {
+        const qGroups = await prisma.questionBankItem.groupBy({
+          by: ['stage', 'grade'],
+          where: { status: 'published' },
+          _count: { _all: true }
+        });
+        for (const qg of qGroups ?? []) {
+          qCountMap.set(`${qg.stage}::${qg.grade}`, qg._count._all);
+        }
+      } catch {
+        /* ignore when unmocked or empty */
+      }
+
+      const availableGrades = (courseGroups ?? [])
+        .map((cg) => ({
+          stage: cg.stage,
+          grade: cg.grade,
+          coursesCount: cg._count._all,
+          questionsCount: qCountMap.get(`${cg.stage}::${cg.grade}`) ?? 0
+        }))
+        .sort((a, b) => a.stage.localeCompare(b.stage) || a.grade.localeCompare(b.grade));
+
+      return reply.send({ config, availableGrades });
+    }
+  );
+
+  app.put(
+    '/active-grades',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          properties: {
+            activeGrades: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            questionBankOnlyMode: { type: 'boolean' }
+          }
+        },
+        response: {
+          200: {
+            type: 'object',
+            properties: {
+              ok: { type: 'boolean' },
+              config: { type: 'object', additionalProperties: true }
+            },
+            required: ['ok', 'config']
+          },
+          400: errorSchema
+        }
+      }
+    },
+    async (req, reply) => {
+      const parsed = activeGradesConfigSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.status(400).send({ error: 'إعدادات الصفوف غير صالحة' });
+      }
+      const config = await saveActiveGradesConfig(parsed.data);
+      const actor = await actorFromRequest(req);
+      await writeAuditLog(req, 'settings.active_grades.update', actor, {
+        type: 'setting',
+        id: 'active_grades_config'
+      });
+      return reply.send({ ok: true, config });
     }
   );
 };
