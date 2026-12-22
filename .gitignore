@@ -16,6 +16,7 @@ Thumbs.db
 # Env
 .env
 .env.*.local
+.firebaserc
 
 # Playwright
 /playwright-report/

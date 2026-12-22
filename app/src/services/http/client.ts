@@ -8,7 +8,13 @@ import {
 
 export function getApiBase(): string | null {
   const u = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
-  return u || null;
+  if (!u) return null;
+  if (u === 'same-origin' || u === '/') {
+    return typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost';
+  }
+  return u.replace(/\/+$/, '');
 }
 
 /** تاريخ اليوم بتقويم المستخدم المحلي — يُرسل للخادم لاحتساب السلسلة (U5). */

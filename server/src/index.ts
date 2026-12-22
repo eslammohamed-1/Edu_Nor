@@ -32,6 +32,7 @@ import { meQuizHistoryRoutes } from './routes/me/quiz-history.js';
 import { certVerifyRoutes } from './routes/cert-verify.js';
 import { reconcileAllUserStreaks } from './lib/gamification.js';
 import { recordHttpMutationAudit } from './lib/audit.js';
+import { registerStaticSpa } from './lib/static-spa.js';
 
 const env = loadEnv();
 
@@ -41,10 +42,25 @@ await app.register(cookie);
 
 const origins = env.CORS_ORIGINS.split(',').map(s => s.trim()).filter(Boolean);
 
-await app.register(cors, {
-  origin: origins.length === 1 && origins[0] === '*' ? true : origins,
-  credentials: true
-});
+if (origins.includes('same-origin')) {
+  const explicitOrigins = origins.filter(o => o !== 'same-origin');
+  await app.register(cors, {
+    delegator: (req, cb) => {
+      const origin = req.headers.origin;
+      const host = req.headers.host;
+      const allowed =
+        !origin ||
+        explicitOrigins.includes(origin) ||
+        (Boolean(host) && (origin === `https://${host}` || origin === `http://${host}`));
+      cb(null, { origin: allowed, credentials: true });
+    }
+  });
+} else {
+  await app.register(cors, {
+    origin: origins.length === 1 && origins[0] === '*' ? true : origins,
+    credentials: true
+  });
+}
 
 await app.register(helmetPlugin, { env });
 
@@ -177,6 +193,10 @@ if (env.ENABLE_API_DOCS) {
     routePrefix: '/documentation',
     uiConfig: { docExpansion: 'list', deepLinking: true }
   });
+}
+
+if (env.SERVE_STATIC_DIR?.trim()) {
+  registerStaticSpa(app, env.SERVE_STATIC_DIR.trim());
 }
 
 app.addHook('onResponse', async (req, reply) => {
