@@ -1,7 +1,6 @@
 import type { SessionType } from '@/types/course';
 import type {
   AdminCatalogModel,
-  CatalogChapterSnap,
   CatalogCourseSnap,
   CatalogLessonSnap,
   CatalogSubjectSnap
@@ -228,7 +227,7 @@ export function mergeFlatAdminIntoCatalog(
 
   // Subjects: sync list + basic fields
   const baseSubjectById = new Map(safeArray(merged.subjects).map((s) => [s.id, s]));
-  merged.subjects = flatSubjects.map((fs, idx) => {
+  merged.subjects = flatSubjects.map((fs) => {
     const base = baseSubjectById.get(fs.id);
     return {
       id: fs.id,

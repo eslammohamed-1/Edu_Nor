@@ -3,9 +3,18 @@ import { ref, computed } from 'vue';
 import type { SubjectInfo, LessonInfo } from '@/types/course';
 import { audit } from '@/lib/audit';
 import { isApiMode } from '@/lib/dataMode';
-import { fetchAdminSnapshot, saveAdminSnapshot } from '@/services/adminSystemService';
+import {
+  catalogModelToFlatAdmin,
+  isEmptyCatalogSnapshot,
+  mergeFlatAdminIntoCatalog,
+  type FlatAdminContent
+} from '@/lib/adminContentMapper';
+import { fetchAdminCatalogModel } from '@/services/adminCatalogService';
+import { saveAdminSnapshot } from '@/services/adminSystemService';
+import type { AdminCatalogModel } from '@/types/adminCatalog';
 
 const STORAGE_KEY = 'edunor.admin.content';
+const EMPTY_OVERWRITE_MSG = 'تم إيقاف الحفظ لمنع استبدال الكتالوج ببيانات فارغة';
 
 interface AdminLesson extends LessonInfo {
   subjectId: string;
@@ -73,6 +82,7 @@ function writeStorage(data: ContentStore) {
 
 export const useAdminContentStore = defineStore('adminContent', () => {
   const data = ref<ContentStore>(isApiMode() ? EMPTY_CONTENT : readStorage());
+  const baseCatalogSnapshot = ref<AdminCatalogModel | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);
 
@@ -93,18 +103,13 @@ export const useAdminContentStore = defineStore('adminContent', () => {
     loading.value = true;
     error.value = null;
     try {
-      const remote = await fetchAdminSnapshot<ContentStore>('content');
-      if (remote !== null) {
-        data.value = remote;
+      const catalog = await fetchAdminCatalogModel();
+      if (!catalog) {
+        error.value = 'تعذّر تحميل المحتوى من الخادم';
         return;
       }
-      if (!data.value.subjects.length && !data.value.lessons.length) {
-        data.value = await seedFromFallbackCatalog();
-      }
-      const saved = await saveAdminSnapshot('content', data.value);
-      if (!saved) {
-        error.value = 'تعذّر تحميل المحتوى من الخادم';
-      }
+      baseCatalogSnapshot.value = catalog;
+      data.value = catalogModelToFlatAdmin(catalog) as ContentStore;
     } catch {
       error.value = 'تعذّر تحميل المحتوى من الخادم';
     } finally {
@@ -112,14 +117,36 @@ export const useAdminContentStore = defineStore('adminContent', () => {
     }
   }
 
-  function save() {
-    if (isApiMode()) {
-      void saveAdminSnapshot('content', data.value).then((ok) => {
-        if (!ok) error.value = 'تعذّر حفظ المحتوى على الخادم';
-      });
-      return;
+  function save(): boolean {
+    if (!isApiMode()) {
+      writeStorage(data.value);
+      return true;
     }
-    writeStorage(data.value);
+
+    if (!baseCatalogSnapshot.value) {
+      error.value = 'تعذّر الحفظ: لم يتم تحميل الكتالوج من الخادم';
+      return false;
+    }
+
+    const merged = mergeFlatAdminIntoCatalog(
+      data.value as FlatAdminContent,
+      baseCatalogSnapshot.value
+    );
+
+    if (isEmptyCatalogSnapshot(merged)) {
+      error.value = EMPTY_OVERWRITE_MSG;
+      return false;
+    }
+
+    void saveAdminSnapshot('content', merged).then((ok) => {
+      if (ok) {
+        baseCatalogSnapshot.value = merged;
+        error.value = null;
+      } else {
+        error.value = 'تعذّر حفظ المحتوى على الخادم';
+      }
+    });
+    return true;
   }
 
   // ---- Subjects ----
@@ -151,6 +178,7 @@ export const useAdminContentStore = defineStore('adminContent', () => {
   function deleteSubject(id: string) {
     const s = data.value.subjects.find(s => s.id === id);
     data.value.subjects = data.value.subjects.filter(s => s.id !== id);
+    data.value.lessons = data.value.lessons.filter(l => l.subjectId !== id);
     save();
     audit('subject.delete', { type: 'subject', id, label: s?.name });
   }
