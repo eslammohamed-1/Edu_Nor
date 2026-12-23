@@ -103,7 +103,7 @@ const toggleCollapse = () => (isCollapsed.value = !isCollapsed.value);
 
 .sidebar-title {
   font-size: var(--text-h4);
-  color: var(--color-navy);
+  color: var(--text-brand);
   font-weight: var(--weight-semibold);
 }
 
@@ -116,7 +116,7 @@ const toggleCollapse = () => (isCollapsed.value = !isCollapsed.value);
 
 .collapse-btn:hover {
   background-color: var(--bg-section);
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 
 .sidebar-nav {
@@ -161,17 +161,17 @@ const toggleCollapse = () => (isCollapsed.value = !isCollapsed.value);
 
 .sidebar-link:hover {
   background-color: var(--bg-section);
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 
 .sidebar-link--active {
-  background-color: rgba(244, 168, 37, 0.08);
-  color: var(--color-navy);
-  border-inline-start-color: var(--color-gold);
+  background-color: var(--tint-selected);
+  color: var(--text-link);
+  border-inline-start-color: var(--color-selected-border);
 }
 
 [data-theme="dark"] .sidebar-link--active {
-  color: var(--color-gold);
+  color: var(--text-link);
 }
 
 .link-label {
@@ -179,9 +179,9 @@ const toggleCollapse = () => (isCollapsed.value = !isCollapsed.value);
 }
 
 .link-badge {
-  background-color: var(--color-gold);
-  color: var(--color-navy);
-  font-size: 10px;
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-caption);
   font-weight: var(--weight-bold);
   padding: 2px var(--space-xs);
   border-radius: var(--radius-full);

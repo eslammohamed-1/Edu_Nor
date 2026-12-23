@@ -149,14 +149,14 @@ function exportReportPdf() {
         title="إجمالي الطلاب"
         :value="totalStudents"
         icon="Users"
-        color="#1E3A5F"
+        color="var(--text-link)"
         :loading="loading"
       />
       <StatCard
         title="الأسئلة المنشورة"
         :value="overview?.totals.questionsPublished ?? 0"
         icon="Database"
-        color="#F4A825"
+        color="var(--text-highlight)"
         :delta="overview ? `${overview.totals.questionsDraft} مسودة` : undefined"
         :loading="loading"
       />
@@ -164,7 +164,7 @@ function exportReportPdf() {
         title="المحاولات المكتملة"
         :value="overview?.totals.attemptsCompleted ?? 0"
         icon="ListChecks"
-        color="#2EC4B6"
+        color="var(--text-link)"
         :delta="overview ? `من ${overview.totals.attemptsTotal} محاولة` : undefined"
         :loading="loading"
       />
@@ -172,7 +172,7 @@ function exportReportPdf() {
         title="متوسط الدرجات"
         :value="overview && overview.totals.attemptsCompleted > 0 ? `${overview.totals.avgScorePct}%` : '—'"
         icon="Percent"
-        color="#27AE60"
+        color="var(--text-success)"
         :delta="overview && overview.totals.attemptsCompleted > 0 ? `نسبة النجاح ${overview.totals.passRatePct}%` : undefined"
         :loading="loading"
       />
@@ -184,14 +184,14 @@ function exportReportPdf() {
         :title="`تسجيلات المستخدمين (آخر ${rangeToDays(range)} يوم)`"
         type="bar"
         :values="signupValues"
-        color="var(--color-navy)"
+        color="var(--text-link)"
         unit-label="تسجيل فعلي"
       />
       <KpiChart
         :title="`محاولات التدريب والاختبار (آخر ${rangeToDays(range)} يوم)`"
         type="bar"
         :values="attemptValues"
-        color="var(--color-gold)"
+        color="var(--text-link)"
         unit-label="محاولة فعلية"
       />
     </div>
@@ -237,7 +237,7 @@ function exportReportPdf() {
       <h3 class="font-ar chart-title">قمع التعلّم الفعلي</h3>
       <div class="funnel">
         <div class="funnel-step" v-for="(step, i) in funnelSteps" :key="i">
-          <AppIcon :name="step.icon" :size="20" color="var(--color-navy)" />
+          <AppIcon :name="step.icon" :size="20" color="var(--text-link)" />
           <p class="step-label font-ar">{{ step.label }}</p>
           <p class="step-value font-en">{{ step.value }}</p>
           <div
@@ -280,10 +280,10 @@ function exportReportPdf() {
 .page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-md); }
 .page-header h2 { font-size: var(--text-h2); color: var(--text-primary); }
 .header-actions { display: flex; gap: var(--space-sm); align-items: center; flex-wrap: wrap; }
-.range-btns { display: flex; gap: 0.25rem; background: var(--bg-section); border-radius: var(--radius-full); padding: 3px; }
-.range-btn { padding: 0.35rem 0.875rem; border: none; background: none; border-radius: var(--radius-full); cursor: pointer; font-size: 0.8125rem; color: var(--text-secondary); transition: all var(--duration-fast); }
-.range-btn.active { background: var(--bg-card); color: var(--color-navy); font-weight: 700; box-shadow: var(--shadow-sm); }
-.offline-hint { font-size: 0.8125rem; color: var(--text-muted); }
+.range-btns { display: flex; gap: var(--space-xxs); background: var(--bg-section); border-radius: var(--radius-full); padding: var(--space-xxs); }
+.range-btn { padding: 6px 14px; border: none; background: none; border-radius: var(--radius-full); cursor: pointer; font-size: var(--text-caption); color: var(--text-secondary); transition: all var(--duration-fast); }
+.range-btn.active { background: var(--bg-card); color: var(--text-link); font-weight: 700; box-shadow: var(--shadow-sm); }
+.offline-hint { font-size: var(--text-caption); color: var(--text-muted); }
 
 .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-md); }
 @media (max-width: 1024px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
@@ -292,43 +292,45 @@ function exportReportPdf() {
 .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-lg); }
 @media (max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
 
-.chart-card, .funnel-card { background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border-color); padding: var(--space-lg); }
+.chart-card, .funnel-card { background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); padding: var(--space-lg); }
 .chart-title { font-size: var(--text-h4); color: var(--text-primary); margin-bottom: var(--space-md); }
 
-.dist-list { display: flex; flex-direction: column; gap: 0.75rem; }
-.dist-row { display: flex; align-items: center; gap: 0.75rem; }
-.dist-label { font-size: 0.8125rem; color: var(--text-secondary); min-width: 120px; text-align: right; }
+.dist-list { display: flex; flex-direction: column; gap: var(--space-sm); }
+.dist-row { display: flex; align-items: center; gap: var(--space-sm); }
+.dist-label { font-size: var(--text-caption); color: var(--text-secondary); min-width: 120px; text-align: right; }
 .dist-bar-wrap { flex: 1; height: 8px; background: var(--bg-section); border-radius: var(--radius-full); overflow: hidden; }
-.dist-bar { height: 100%; background: var(--color-navy); border-radius: var(--radius-full); transition: width 0.5s var(--ease-smooth); }
-.dist-count { font-size: 0.8125rem; color: var(--text-muted); min-width: 24px; text-align: center; }
+.dist-bar { height: 100%; background: var(--color-action); border-radius: var(--radius-full); transition: width 0.5s var(--ease-smooth); }
+.dist-count { font-size: var(--text-caption); color: var(--text-muted); min-width: 24px; text-align: center; }
 .empty { color: var(--text-muted); text-align: center; padding: var(--space-lg); }
 
 .diff-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-md); }
-.diff-box { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--space-lg); border-radius: var(--radius-lg); background: var(--bg-section); }
-.diff-box strong { font-size: 1.75rem; color: var(--text-primary); }
+.diff-box { display: flex; flex-direction: column; align-items: center; gap: var(--space-xxs); padding: var(--space-lg); border-radius: var(--radius-md); background: var(--bg-section); }
+.diff-box strong { font-size: var(--text-h1); color: var(--text-primary); }
 .diff-box--easy { border-top: 3px solid var(--color-success); }
-.diff-box--medium { border-top: 3px solid var(--color-gold); }
+.diff-box--medium { border-top: 3px solid var(--color-warning); }
 .diff-box--hard { border-top: 3px solid var(--color-error); }
 
 .funnel { display: flex; gap: var(--space-md); flex-wrap: wrap; }
-.funnel-step { flex: 1; min-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: var(--space-md); background: var(--bg-section); border-radius: var(--radius-lg); }
-.step-label { font-size: 0.8125rem; color: var(--text-secondary); text-align: center; }
-.step-value { font-size: 1.5rem; font-weight: 700; color: var(--text-primary); }
-.step-bar { height: 4px; background: var(--color-gold); border-radius: var(--radius-full); margin-top: 0.25rem; min-width: 4px; transition: width 0.5s; }
+.funnel-step { flex: 1; min-width: 140px; display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); padding: var(--space-md); background: var(--bg-section); border-radius: var(--radius-md); }
+.step-label { font-size: var(--text-caption); color: var(--text-secondary); text-align: center; }
+.step-value { font-size: var(--text-h2); font-weight: 700; color: var(--text-primary); }
+.step-bar { height: 4px; background: var(--color-action); border-radius: var(--radius-full); margin-top: var(--space-xxs); min-width: 4px; transition: width 0.5s; }
 
 .hard-list { display: flex; flex-direction: column; gap: var(--space-sm); }
-.hard-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md); border-radius: var(--radius-lg); background: var(--bg-section); }
+.hard-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md); border-radius: var(--radius-md); background: var(--bg-section); }
 .hard-main { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 6px; }
-.hard-stem { font-size: 0.9rem; font-weight: 600; color: var(--text-primary); }
-.hard-meta { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: 0.75rem; }
+.hard-stem { font-size: var(--text-body-sm); font-weight: 600; color: var(--text-primary); }
+.hard-meta { display: inline-flex; align-items: center; gap: var(--space-sm); font-size: var(--text-caption); }
 .muted { color: var(--text-muted); }
 
-.btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: none; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all var(--duration-fast); }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: var(--space-xs) 20px; border-radius: var(--radius-full); border: none; cursor: pointer; font-size: var(--text-body-sm); font-weight: 600; transition: all var(--duration-fast); }
 .btn-outline { background: none; border: 1.5px solid var(--border-color); color: var(--text-secondary); }
-.btn-outline:hover { border-color: var(--color-navy); color: var(--color-navy); }
+.btn-outline:hover { border-color: var(--color-selected); color: var(--text-link); }
 
 @media print {
   .print-hide { display: none !important; }
   .admin-analytics { padding: 0; }
 }
+
+.range-btn { min-height: 32px; }
 </style>

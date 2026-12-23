@@ -65,7 +65,7 @@ function formatDate(iso: string) {
       </div>
 
       <div v-if="user.role === 'super_admin'" class="perms-card super">
-        <AppIcon name="Shield" :size="20" color="var(--color-gold)" />
+        <AppIcon name="Shield" :size="20" color="var(--text-link)" />
         <p class="font-ar">سوبر أدمن — يملك جميع الصلاحيات تلقائياً</p>
       </div>
     </template>
@@ -76,22 +76,23 @@ function formatDate(iso: string) {
 
 <style scoped>
 .user-detail { display: flex; flex-direction: column; gap: var(--space-lg); }
-.back-link { display: inline-flex; align-items: center; gap: 0.4rem; background: none; border: none; cursor: pointer; color: var(--text-secondary); font-size: 0.875rem; padding: 0; transition: color var(--duration-fast); }
-.back-link:hover { color: var(--color-navy); }
+.back-link { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; cursor: pointer; color: var(--text-secondary); font-size: var(--text-body-sm); padding: 0; transition: color var(--duration-fast); }
+.back-link:hover { color: var(--text-link); }
 .not-found { display: flex; flex-direction: column; align-items: center; gap: var(--space-md); padding: var(--space-4xl); color: var(--text-muted); }
-.profile-card { display: flex; align-items: center; gap: var(--space-lg); background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border-color); padding: var(--space-xl); }
-.profile-avatar { width: 80px; height: 80px; border-radius: 50%; background: var(--gradient-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; flex-shrink: 0; }
+.profile-card { display: flex; align-items: center; gap: var(--space-lg); background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); padding: var(--space-xl); }
+.profile-avatar { width: 80px; height: 80px; border-radius: 50%; background: var(--gradient-brand); color: var(--color-on-action); display: flex; align-items: center; justify-content: center; font-size: var(--text-h1); font-weight: 800; flex-shrink: 0; }
 .profile-info { flex: 1; }
-.profile-info h2 { font-size: var(--text-h3); color: var(--text-primary); margin-bottom: 0.25rem; }
-.email { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.75rem; }
-.profile-meta { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
-.grade-tag, .date-tag { font-size: 0.75rem; color: var(--text-muted); background: var(--bg-section); padding: 0.2rem 0.6rem; border-radius: var(--radius-full); }
-.edit-btn { display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1.25rem; background: var(--color-navy); color: #fff; border: none; border-radius: var(--radius-md); cursor: pointer; font-size: 0.875rem; font-weight: 600; }
+.profile-info h2 { font-size: var(--text-h3); color: var(--text-primary); margin-bottom: var(--space-xxs); }
+.email { color: var(--text-muted); font-size: var(--text-body-sm); margin-bottom: var(--space-sm); }
+.profile-meta { display: flex; gap: var(--space-xs); flex-wrap: wrap; align-items: center; }
+.grade-tag, .date-tag { font-size: var(--text-caption); color: var(--text-muted); background: var(--bg-section); padding: var(--space-xxs) var(--space-xs); border-radius: var(--radius-full); }
+.edit-btn { display: flex; align-items: center; gap: 6px; padding: var(--space-xs) 20px; background: var(--color-action); color: var(--color-on-action); border: none; border-radius: var(--radius-full); cursor: pointer; font-size: var(--text-body-sm); font-weight: 600; }
 
-.perms-card { background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border-color); padding: var(--space-lg); }
-.perms-card.super { display: flex; align-items: center; gap: 0.75rem; background: #fffde7; color: #f57f17; border-color: #ffe082; }
-[data-theme="dark"] .perms-card.super { background: #4e3c00; color: #ffd54f; border-color: #f9a825; }
+.perms-card { background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); padding: var(--space-lg); }
+.perms-card.super { display: flex; align-items: center; gap: var(--space-sm); background: var(--tint-warning); color: var(--text-warning); border-color: var(--color-highlight); }
 .section-title { font-size: var(--text-h4); color: var(--text-primary); margin-bottom: var(--space-md); }
-.perms-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.perm-tag { font-size: 0.75rem; background: var(--bg-section); border: 1px solid var(--border-color); padding: 0.25rem 0.75rem; border-radius: var(--radius-full); color: var(--text-secondary); }
+.perms-list { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.perm-tag { font-size: var(--text-caption); background: var(--bg-section); border: 1px solid var(--border-color); padding: var(--space-xxs) var(--space-sm); border-radius: var(--radius-full); color: var(--text-secondary); }
+
+.back-link { min-height: 32px; display: inline-flex; align-items: center; }
 </style>

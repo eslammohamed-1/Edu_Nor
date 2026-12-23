@@ -101,14 +101,14 @@ async function handleLogout() {
           </span>
         </div>
         <div>
-          <h1 class="font-ar text-navy">{{ user.name }}</h1>
+          <h1 class="font-ar text-brand">{{ user.name }}</h1>
           <p class="font-en text-secondary">{{ user.email }}</p>
           <p v-if="user.phone" class="font-en text-secondary user-phone-line">{{ user.phone }}</p>
           <p v-if="stageLine" class="font-ar text-secondary text-body-sm" style="margin-top: 4px">
             {{ stageLine }}
           </p>
           <p v-if="isSuperAdmin" class="role-badge font-ar">
-            <AppIcon name="Shield" :size="14" color="var(--color-gold)" />
+            <AppIcon name="Shield" :size="14" color="var(--text-link)" />
             سوبر أدمن — صلاحيات كاملة
           </p>
         </div>
@@ -116,7 +116,7 @@ async function handleLogout() {
 
       <div class="profile-content">
         <section class="settings-card">
-          <h3 class="font-ar text-navy card-title">المعلومات الشخصية</h3>
+          <h3 class="font-ar text-brand card-title">المعلومات الشخصية</h3>
           <form class="settings-form" @submit.prevent="handleSave">
             <AppInput v-model="form.name" label="الاسم الكامل" required />
             <AppInput v-model="form.email" label="البريد الإلكتروني" type="email" required disabled />
@@ -135,7 +135,7 @@ async function handleLogout() {
         </section>
 
         <section class="settings-card">
-          <h3 class="font-ar text-navy card-title">تغيير كلمة المرور</h3>
+          <h3 class="font-ar text-brand card-title">تغيير كلمة المرور</h3>
           <form class="settings-form" @submit.prevent="handleChangePassword">
             <AppInput
               v-model="passwordForm.currentPassword"
@@ -161,14 +161,14 @@ async function handleLogout() {
             <div class="form-actions">
               <AppButton type="submit" :loading="isChangingPassword" variant="secondary">
                 <AppIcon name="Lock" :size="16" />
-                <span style="margin-inline-start: 6px">تغيير كلمة المرور</span>
+                <span>تغيير كلمة المرور</span>
               </AppButton>
             </div>
           </form>
         </section>
 
         <section class="settings-card">
-          <h3 class="font-ar text-navy card-title">الإعدادات</h3>
+          <h3 class="font-ar text-brand card-title">الإعدادات</h3>
           <div class="danger-row">
             <div>
               <h4 class="font-ar">تسجيل الخروج</h4>
@@ -176,7 +176,7 @@ async function handleLogout() {
             </div>
             <AppButton variant="danger" @click="handleLogout">
               <AppIcon name="LogOut" :size="16" />
-              <span style="margin-inline-start: 6px">تسجيل الخروج</span>
+              <span>تسجيل الخروج</span>
             </AppButton>
           </div>
         </section>
@@ -187,7 +187,7 @@ async function handleLogout() {
 
 <style scoped>
 .profile-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
 }
 
 .profile-grid {
@@ -204,7 +204,7 @@ async function handleLogout() {
   gap: var(--space-lg);
   padding: var(--space-xl);
   background: linear-gradient(135deg, var(--bg-section), var(--bg-page));
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
 }
 
@@ -212,14 +212,14 @@ async function handleLogout() {
   width: 80px;
   height: 80px;
   border-radius: var(--radius-full);
-  background: var(--gradient-primary);
+  background: var(--gradient-brand);
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--color-white);
-  font-size: 2rem;
+  font-size: var(--text-h1);
   font-weight: var(--weight-bold);
-  border: 3px solid var(--color-gold);
+  border: 3px solid var(--color-selected-border);
   flex-shrink: 0;
 }
 
@@ -242,8 +242,8 @@ async function handleLogout() {
   margin-top: var(--space-sm);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
-  color: var(--color-navy);
-  background: rgba(244, 168, 37, 0.12);
+  color: var(--text-brand);
+  background: var(--tint-brand);
   padding: var(--space-xxs) var(--space-sm);
   border-radius: var(--radius-full);
 }
@@ -257,7 +257,7 @@ async function handleLogout() {
 .settings-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-xl);
 }
 
@@ -293,7 +293,7 @@ async function handleLogout() {
 
 .danger-row h4 {
   font-size: var(--text-body);
-  color: var(--color-navy);
+  color: var(--text-brand);
   font-weight: var(--weight-semibold);
 }
 

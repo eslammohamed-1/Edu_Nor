@@ -22,7 +22,7 @@ const progressWidth = computed(() => `${Math.min(100, Math.max(0, props.progress
   <div class="progress-container" :style="{ height: `${height}px` }">
     <div
       class="progress-bar transition-all"
-      :class="[`progress--${variant}`, { 'progress--animated': animated }]"
+      :class="[`progress--${props.progress >= 100 ? 'success' : variant}`, { 'progress--animated': animated }]"
       :style="{ width: progressWidth }"
     >
       <span v-if="showLabel" class="progress-label font-en">
@@ -35,7 +35,7 @@ const progressWidth = computed(() => `${Math.min(100, Math.max(0, props.progress
 <style scoped>
 .progress-container {
   width: 100%;
-  background-color: var(--color-gray-200);
+  background-color: var(--tint-brand);
   border-radius: var(--radius-full);
   overflow: hidden;
   position: relative;
@@ -50,20 +50,20 @@ const progressWidth = computed(() => `${Math.min(100, Math.max(0, props.progress
   position: relative;
 }
 
-.progress--primary { background-color: var(--color-gold); }
+.progress--primary { background-color: var(--color-action); }
 .progress--success { background-color: var(--color-success); }
 .progress--warning { background-color: var(--color-warning); }
 .progress--danger { background-color: var(--color-error); }
-.progress--teal { background-color: var(--color-teal); }
+.progress--teal { background-color: var(--color-success); }
 
 .progress--animated {
   transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .progress-label {
-  font-size: 10px;
+  font-size: var(--text-caption);
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--text-brand);
   position: absolute;
   right: var(--space-xs);
 }

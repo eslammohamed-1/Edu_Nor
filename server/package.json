@@ -19,7 +19,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "docs:export": "tsx scripts/export-openapi.ts",
-    "migrate:quizzes": "tsx ../scripts/migrate-quizzes-snapshot.ts",
+    "migrate:quizzes": "tsx scripts/migrate-quizzes-snapshot.ts",
+    "superadmin:reset": "tsx scripts/superadmin-reset.ts",
     "migrate:sqlite": "tsx ../scripts/migrate-sqlite-to-postgres.ts",
     "gen:api": "openapi-typescript ./openapi.json -o ../app/src/types/api.ts",
     "bucket:ensure": "tsx scripts/ensure-s3-bucket.ts"

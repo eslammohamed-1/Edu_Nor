@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // بدون هذا تقرأ الاختبارات app/.env وتكلّم الخادم المحلي الحقيقي إن كان يعمل
+    env: { VITE_API_BASE_URL: '' },
     setupFiles: ['./src/__tests__/setup.ts'],
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     coverage: {

@@ -26,7 +26,9 @@ import { getApiBase } from '@/services/http/client';
 import { readStoredAuth } from '@/lib/authStorage';
 import {
   checkPracticeAnswer,
+  StartAttemptError,
   startQuizAttempt,
+  submitQuizAttempt,
   updateAttemptFlags
 } from '@/services/quizAttemptsService';
 import { quizzes } from '@/fixtures/demo-catalog/quizzes';
@@ -74,6 +76,13 @@ function correctAnswerFor(q: AnyQuestion): string {
         Object.fromEntries(q.parts.map((part) => [part.id, correctAnswerFor(part)]))
       );
   }
+}
+
+/** متجر متصل بخادم أرسل هذه الاختبارات (بلا خادم، المتجر يبدأ بها وحده). */
+function connectedStore() {
+  const store = useQuizStore();
+  store.quizCatalog = quizzes.map((q) => ({ ...q }));
+  return store;
 }
 
 describe('quiz store', () => {
@@ -292,6 +301,128 @@ describe('quiz store', () => {
     expect(remoteRes).toEqual({ isCorrect: true, explanation: 'القاهرة هي العاصمة.' });
     expect(store.isQuestionChecked('q-p1')).toBe(true);
     expect(store.currentQuiz?.questions[0]?.explanation).toBe('القاهرة هي العاصمة.');
+  });
+
+  it('never shows the sample quizzes when a server is configured', () => {
+    vi.mocked(getApiBase).mockReturnValue('https://api.example.com');
+    expect(useQuizStore().quizzesInCatalog).toEqual([]);
+  });
+
+  describe('without a session while the server is connected', () => {
+    beforeEach(() => {
+      vi.mocked(getApiBase).mockReturnValue('https://api.example.com');
+    });
+
+    it('asks a guest to log in instead of grading 0% in the browser', async () => {
+      const store = connectedStore();
+
+      await expect(store.startQuiz(quizzes[1]!.id)).resolves.toBe(false);
+      expect(store.needsLogin).toBe(true);
+      const session = await store.startDynamicSession({ mode: 'practice', filters: { count: 1 } });
+
+      expect(session.ok).toBe(false);
+      expect(store.needsLogin).toBe(true);
+      expect(store.currentQuiz).toBeNull();
+      expect(startQuizAttempt).not.toHaveBeenCalled();
+    });
+
+    it('asks for login when the stored session has expired', async () => {
+      vi.mocked(readStoredAuth).mockReturnValue({
+        token: 'old'
+      } as ReturnType<typeof readStoredAuth>);
+      vi.mocked(startQuizAttempt).mockRejectedValue(new StartAttemptError('Unauthorized', 401));
+      const store = connectedStore();
+
+      await expect(store.startQuiz(quizzes[1]!.id)).resolves.toBe(false);
+      expect(store.needsLogin).toBe(true);
+      expect(store.lastError).toContain('سجّل دخولك');
+    });
+
+    it('keeps the answers when the session ends mid-quiz, and never grades locally', async () => {
+      const signedIn = { token: 'tok' } as ReturnType<typeof readStoredAuth>;
+      vi.mocked(readStoredAuth).mockReturnValue(signedIn);
+      const quiz = quizzes[1]!;
+      const q = quiz.questions[0]!;
+      vi.mocked(startQuizAttempt).mockResolvedValue({
+        attemptId: 'att-7',
+        quizId: quiz.id,
+        startedAt: '2026-12-23T10:00:00.000Z'
+      });
+      const store = connectedStore();
+      await store.startQuiz(quiz.id);
+      store.selectAnswer(q.id, correctAnswerFor(q));
+
+      vi.mocked(readStoredAuth).mockReturnValue(null);
+      await expect(store.submitQuiz()).resolves.toBeNull();
+      expect(store.submitted).toBe(false);
+      expect(store.lastError).toContain('انتهت جلستك');
+
+      vi.mocked(readStoredAuth).mockReturnValue(signedIn);
+      vi.mocked(submitQuizAttempt).mockResolvedValueOnce({
+        score: 1,
+        total: 1,
+        percentage: 100,
+        passed: true,
+        finishedAt: '2026-12-23T10:05:00.000Z'
+      } as Awaited<ReturnType<typeof submitQuizAttempt>>);
+      const attempt = await store.submitQuiz();
+      expect(submitQuizAttempt).toHaveBeenCalledWith('att-7');
+      expect(attempt?.percentage).toBe(100);
+    });
+  });
+
+  describe('when the server refuses (logged-in student)', () => {
+    beforeEach(() => {
+      vi.mocked(getApiBase).mockReturnValue('https://api.example.com');
+      vi.mocked(readStoredAuth).mockReturnValue({
+        token: 'tok',
+        user: { id: 'u1', name: 'طالب', email: 's@example.com', role: 'student' }
+      } as ReturnType<typeof readStoredAuth>);
+    });
+
+    it('does not start an exam whose result could never be saved', async () => {
+      vi.mocked(startQuizAttempt).mockRejectedValue(new StartAttemptError('P2003', 500));
+      const store = connectedStore();
+
+      await expect(store.startQuiz(quizzes[1]!.id)).resolves.toBe(false);
+
+      expect(store.currentQuiz).toBeNull();
+      expect(store.lastError).toContain('تعذّر بدء الاختبار');
+      expect(store.lastError).not.toContain('P2003');
+    });
+
+    it('keeps the attempt and answers when submitting fails, then submits on retry', async () => {
+      const quiz = quizzes[1]!;
+      const q = quiz.questions[0]!;
+      vi.mocked(startQuizAttempt).mockResolvedValue({
+        attemptId: 'att-9',
+        quizId: quiz.id,
+        startedAt: '2026-12-23T10:00:00.000Z'
+      });
+      vi.mocked(submitQuizAttempt).mockRejectedValueOnce(new Error('offline'));
+      const store = connectedStore();
+      await store.startQuiz(quiz.id);
+      store.selectAnswer(q.id, correctAnswerFor(q));
+
+      await expect(store.submitQuiz()).resolves.toBeNull();
+      expect(store.submitted).toBe(false);
+      expect(store.currentAttemptId).toBe('att-9');
+      expect(store.answers[q.id]).toBe(correctAnswerFor(q));
+      expect(store.lastError).toContain('تعذّر تسليم الاختبار');
+
+      vi.mocked(submitQuizAttempt).mockResolvedValueOnce({
+        score: 1,
+        total: 1,
+        percentage: 100,
+        passed: true,
+        finishedAt: '2026-12-23T10:05:00.000Z',
+        results: [{ questionId: q.id, isCorrect: true, pointsAwarded: 1, explanation: '' }]
+      });
+      const attempt = await store.submitQuiz();
+      expect(attempt?.passed).toBe(true);
+      expect(store.submitted).toBe(true);
+      expect(store.lastError).toBeNull();
+    });
   });
 
   it('starts a local questions session for retrying mistakes', () => {

@@ -133,13 +133,13 @@ const isCorrect = computed(() => gradeAnswer(props.question, props.selectedOptio
   padding: var(--space-md);
   background: var(--bg-card);
   border: 2px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 
 .gmrq-group-title {
   margin: 0 0 var(--space-sm);
   font-size: var(--text-body-lg);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .gmrq-options {
@@ -153,44 +153,44 @@ const isCorrect = computed(() => gradeAnswer(props.question, props.selectedOptio
   align-items: flex-start;
   gap: var(--space-sm);
   padding: var(--space-sm);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   border: 2px solid transparent;
 }
 
 .gmrq-input {
-  margin-top: 4px;
+  margin-top: var(--space-xxs);
   flex-shrink: 0;
 }
 
 .gmrq-option.is-picked {
-  border-color: var(--color-navy);
-  background: rgba(30, 58, 95, 0.06);
+  border-color: var(--color-selected);
+  background: var(--tint-brand);
 }
 
 .gmrq-option.is-correct {
   border-color: var(--color-success);
-  background: rgba(39, 174, 96, 0.08);
+  background: var(--tint-success);
 }
 
 .gmrq-option.is-wrong {
   border-color: var(--color-error);
-  background: rgba(231, 76, 60, 0.06);
+  background: var(--tint-error);
 }
 
 .explanation {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border-inline-start: 4px solid;
 }
 
 .explanation--correct {
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
   border-color: var(--color-success);
 }
 
 .explanation--wrong {
-  background-color: rgba(243, 156, 18, 0.08);
+  background-color: var(--tint-warning);
   border-color: var(--color-warning);
 }
 

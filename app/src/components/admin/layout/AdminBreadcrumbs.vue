@@ -35,9 +35,11 @@ const crumbs = computed<Crumb[]>(() => {
 </template>
 
 <style scoped>
-.breadcrumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.crumb-link { color: var(--text-secondary); font-size: 0.8125rem; text-decoration: none; transition: color var(--duration-fast); }
-.crumb-link:hover { color: var(--color-navy); }
-.crumb-current { color: var(--text-primary); font-size: 0.8125rem; font-weight: 600; }
+.breadcrumbs { display: flex; align-items: center; gap: var(--space-xxs); flex-wrap: wrap; }
+.crumb-link { color: var(--text-secondary); font-size: var(--text-caption); text-decoration: none; transition: color var(--duration-fast); }
+.crumb-link:hover { color: var(--text-link); }
+.crumb-current { color: var(--text-primary); font-size: var(--text-caption); font-weight: 600; }
 .crumb-sep { color: var(--text-muted); flex-shrink: 0; }
+
+.crumb-link { display: inline-flex; align-items: center; min-height: 32px; }
 </style>

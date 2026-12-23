@@ -58,12 +58,12 @@ async function submit() {
   <main class="forgot-page">
     <section class="forgot-panel">
       <RouterLink to="/" class="brand-link font-ar">
-        <AppIcon name="GraduationCap" :size="32" color="var(--color-gold)" />
+        <AppIcon name="GraduationCap" :size="32" color="var(--logo-accent)" />
         <span>إديو نور</span>
       </RouterLink>
 
       <div class="forgot-body">
-        <h1 class="font-ar text-navy">استعادة كلمة المرور</h1>
+        <h1 class="font-ar text-brand">استعادة كلمة المرور</h1>
         <p class="font-ar text-secondary">
           اكتب بريد حسابك؛ نعرض دائماً نفس الرسالة لحماية الخصوصية.
         </p>
@@ -111,7 +111,7 @@ async function submit() {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  color: var(--color-navy);
+  color: var(--logo-main);
   font-weight: var(--weight-bold);
   margin-bottom: var(--space-lg);
 }
@@ -119,7 +119,7 @@ async function submit() {
 .forgot-body {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   padding: var(--space-xl);
 }
 
@@ -140,14 +140,14 @@ async function submit() {
 
 .notice {
   margin-top: var(--space-md);
-  color: var(--color-success);
+  color: var(--text-success);
   font-size: var(--text-body-sm);
 }
 
 .login-link {
   display: inline-block;
   margin-top: var(--space-lg);
-  color: var(--color-navy);
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
 }
 </style>

@@ -210,7 +210,6 @@ def compute_subject_stats(
 def load_landing() -> dict:
     features = read_csv("landing_features.csv")
     stages = read_csv("landing_stages.csv")
-    stats = read_csv("landing_stats.csv")
     return {
         "features": [
             {"title": r["title"], "desc": r["desc"], "icon": r["icon"], "color": r["color"]}
@@ -224,9 +223,6 @@ def load_landing() -> dict:
                 "count": r["count"],
             }
             for r in stages
-        ],
-        "stats": [
-            {"label": r["label"], "value": r["value"], "icon": r["icon"]} for r in stats
         ],
     }
 

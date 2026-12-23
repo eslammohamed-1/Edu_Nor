@@ -5,7 +5,7 @@
 - **Fastify 5** + **Prisma** + **PostgreSQL** (Docker **اختياري**؛ كان SQLite سابقًا).
 - مصادقة: **JWT** (صلاحية قصيرة) + **Refresh token** مخزَّن hash في قاعدة البيانات ويُرسل للمتصفح عبر HttpOnly cookie.
 - لوحة الإدارة — مستخدمون: CRUD تحت `/api/v1/admin/users` (سوبر أدمن فقط).
-- تسجيل طالب جديد (`POST /api/v1/auth/register`): بعد الحفظ في قاعدة البيانات يُلحق صف في `learners_export.csv` ضمن مجلد CSV (`CSV_DATA_DIR` أو الافتراضي `../data/csv`). لا يُخزَّن أي كلمة مرور في CSV.
+- تسجيل طالب جديد (`POST /api/v1/auth/register`): بعد الحفظ في قاعدة البيانات يُلحق صف في `private/learners_export.csv` ضمن مجلد CSV (`CSV_DATA_DIR` أو الافتراضي `../data/csv`)، ومجلد `private` متجاهَل في Git وDocker. لا يُخزَّن أي كلمة مرور في CSV.
 - **OpenAPI**: عند `ENABLE_API_DOCS=true` — واجهة `/documentation` و JSON على `/documentation/json`.
 - **جاهزية**: `GET /ready` يتحقق من اتصال PostgreSQL.
 
@@ -126,7 +126,6 @@ npm run gen:api
 | الدور | البريد | كلمة المرور (التجربة فقط) |
 |--------|--------|---------------------------|
 | سوبر أدمن | من `.env` — افتراضي `superadmin@edunor.local` | من `.env` — افتراضي `EduNorSuper2026!` |
-| مدير تجريبي | `admin@edunor.local` | `AdminDemo2026!` |
 
 ## الواجهة (Vue)
 

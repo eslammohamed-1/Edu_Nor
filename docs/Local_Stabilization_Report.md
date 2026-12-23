@@ -232,9 +232,7 @@ Postgres was **not running** at inspection time. Start with `npm run db:up` or f
 
 1. Seeds `Permission` + `RolePermission` matrix
 2. Creates/updates user from `SUPER_ADMIN_EMAIL` / `SUPER_ADMIN_PASSWORD` with role `super_admin`
-3. Creates demo admin `admin@edunor.local` / `AdminDemo2026!` if absent
-4. Bootstraps catalog from fixtures if DB empty
-5. Bootstraps quizzes snapshot if empty
+3. Bootstraps catalog from fixtures if DB empty
 
 ---
 

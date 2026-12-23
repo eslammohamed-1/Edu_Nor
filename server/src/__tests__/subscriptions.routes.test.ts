@@ -262,6 +262,25 @@ describe('subscriptions, redeem codes, paywall & payment webhooks', () => {
     expect(vfRes.body.wallet).toBe('01012345678');
     expect(vfRes.body.order.status).toBe('pending');
 
+    // نفس رقم العملية بكتابة مختلفة
+    prismaMock.paymentOrder.findFirst.mockResolvedValueOnce({ id: 'ord-other' } as never);
+    const dupRes = await supertest(app.server)
+      .post('/api/v1/me/checkout')
+      .set('Authorization', `Bearer ${studentBearer}`)
+      .send({
+        planId: 'plan-1',
+        provider: 'vodafone_cash',
+        senderPhone: '01099999999',
+        transferRef: ' ref-٨٨ 77 '
+      });
+    expect(dupRes.status).toBe(409);
+    expect(prismaMock.paymentOrder.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ transferRef: { equals: 'REF-8877', mode: 'insensitive' } })
+      })
+    );
+    expect(prismaMock.paymentOrder.create).toHaveBeenCalledTimes(1);
+
     prismaMock.paymentOrder.create.mockResolvedValue({
       id: 'ord-pm-1',
       userId: 'stu-1',
@@ -318,9 +337,28 @@ describe('subscriptions, redeem codes, paywall & payment webhooks', () => {
       planId: 'plan-1',
       provider: 'paymob',
       status: 'pending',
+      amountEgp: 150,
+      currency: 'EGP',
+      providerOrderId: '5566',
+      providerTxId: null,
+      transferRef: null,
       plan: mockPlan()
     } as never);
-    prismaMock.paymentOrder.update.mockResolvedValue({} as never);
+    // مبلغ أقل من سعر الطلب بتوقيع صحيح: لا تفعيل
+    const cheap = { ...obj, amount_cents: 100 };
+    const cheapRes = await supertest(app.server)
+      .post(`/api/v1/webhooks/paymob?hmac=${signPaymobObj(TEST_HMAC_SECRET, cheap)}`)
+      .send({ obj: cheap });
+    expect(cheapRes.body.ignored).toBe(true);
+    // عملية استرداد تصل success=true: لا تفعيل
+    const refund = { ...obj, is_refunded: true };
+    const refundRes = await supertest(app.server)
+      .post(`/api/v1/webhooks/paymob?hmac=${signPaymobObj(TEST_HMAC_SECRET, refund)}`)
+      .send({ obj: refund });
+    expect(refundRes.body.ignored).toBe(true);
+    expect(prismaMock.userSubscription.create).not.toHaveBeenCalled();
+
+    prismaMock.paymentOrder.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.userSubscription.findFirst.mockResolvedValue(null);
     prismaMock.userSubscription.create.mockResolvedValue({
       id: 'sub-pm-1',
@@ -332,7 +370,15 @@ describe('subscriptions, redeem codes, paywall & payment webhooks', () => {
       .send({ obj });
     expect(okRes.status).toBe(200);
     expect(okRes.body.ok).toBe(true);
-    expect(prismaMock.userSubscription.create).toHaveBeenCalled();
+    expect(prismaMock.userSubscription.create).toHaveBeenCalledTimes(1);
+
+    // نفس الـ webhook مرة تانية: الطلب اتحجز بالفعل
+    prismaMock.paymentOrder.updateMany.mockResolvedValue({ count: 0 });
+    const again = await supertest(app.server)
+      .post(`/api/v1/webhooks/paymob?hmac=${validHmac}`)
+      .send({ obj });
+    expect(again.body.alreadyPaid).toBe(true);
+    expect(prismaMock.userSubscription.create).toHaveBeenCalledTimes(1);
   });
 
   it('enforces paywall daily limit, free preview restriction, and full access for subscribers', async () => {
@@ -436,9 +482,10 @@ describe('subscriptions, redeem codes, paywall & payment webhooks', () => {
       planId: 'plan-1',
       provider: 'vodafone_cash',
       status: 'pending',
+      transferRef: 'REF-8877',
       plan: mockPlan()
     } as never);
-    prismaMock.paymentOrder.update.mockResolvedValue({} as never);
+    prismaMock.paymentOrder.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.userSubscription.findFirst.mockResolvedValue(null);
     prismaMock.userSubscription.create.mockResolvedValue({
       id: 'sub-vf-1',
@@ -454,5 +501,93 @@ describe('subscriptions, redeem codes, paywall & payment webhooks', () => {
     expect(appRes.status).toBe(200);
     expect(appRes.body.ok).toBe(true);
     expect(prismaMock.notification.create).toHaveBeenCalled();
+  });
+
+  it('rejecting a paid order cancels its subscription', async () => {
+    const order = {
+      id: 'ord-paid',
+      userId: 'stu-1',
+      provider: 'vodafone_cash',
+      status: 'paid',
+      transferRef: 'REF-1',
+      plan: mockPlan()
+    };
+    prismaMock.paymentOrder.findUnique.mockResolvedValue(order as never);
+    const day = 86_400_000;
+    const now = Date.now();
+    prismaMock.userSubscription.findMany
+      .mockResolvedValueOnce([
+        { id: 'sub-a', userId: 'stu-1', planId: 'plan-1', expiresAt: new Date(now + 20 * day) }
+      ] as never)
+      // تجديد اتبنى فوق الاشتراك الملغي
+      .mockResolvedValueOnce([{ id: 'sub-b', expiresAt: new Date(now + 50 * day) }] as never);
+    prismaMock.userSubscription.findFirst.mockResolvedValue(null);
+
+    const res = await supertest(app.server)
+      .post('/api/v1/admin/subscriptions/orders/ord-paid/reject')
+      .set('Authorization', `Bearer ${adminBearer}`)
+      .set('Cookie', `csrf_token=${CSRF}`)
+      .set('X-CSRF-Token', CSRF)
+      .send({});
+
+    expect(res.status).toBe(200);
+    expect(res.body.subscriptionRevoked).toBe(true);
+    const updates = prismaMock.userSubscription.update.mock.calls.map((c) => c[0]);
+    expect(updates[0]).toEqual({ where: { id: 'sub-a' }, data: { status: 'canceled' } });
+    const renewed = updates[1]!.data.expiresAt as Date;
+    expect(Math.round((renewed.getTime() - now) / day)).toBe(30);
+  });
+
+  it('a student cannot redeem the same multi-use code twice', async () => {
+    prismaMock.redeemCode.findUnique.mockResolvedValue({
+      id: 'rc-class',
+      code: 'EDN-CLAS-S111',
+      planId: 'plan-1',
+      maxUses: 50,
+      usedCount: 1,
+      active: true,
+      expiresAt: null,
+      plan: mockPlan()
+    } as never);
+    prismaMock.userSubscription.findFirst.mockResolvedValue({ id: 'sub-1' } as never);
+    const res = await supertest(app.server)
+      .post('/api/v1/me/redeem-code')
+      .set('Authorization', `Bearer ${studentBearer}`)
+      .send({ code: 'EDN-CLAS-S111' });
+    expect(res.status).toBe(409);
+    expect(prismaMock.redeemCode.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('question bank shows guests only free previews, and subscribers their plan scope', async () => {
+    prismaMock.setting.findUnique.mockResolvedValue(null);
+    prismaMock.questionBankItem.findMany.mockResolvedValue([mockQuestion()]);
+    await supertest(app.server).get('/api/v1/questions-bank');
+    const visibility = () =>
+      (prismaMock.questionBankItem.findMany.mock.lastCall![0]!.where!.AND as unknown[])[0];
+    expect(visibility()).toEqual({ OR: [{ isFreePreview: true }] });
+
+    prismaMock.questionBankItem.findFirst.mockResolvedValue(mockQuestion({ isFreePreview: false }));
+    prismaMock.questionBankItem.count.mockResolvedValue(0);
+    const paid = await supertest(app.server).get('/api/v1/questions/qb-paid');
+    expect(paid.status).toBe(402);
+    expect(JSON.stringify(paid.body)).not.toContain('المقاومة');
+
+    prismaMock.studentQuestionHistory.count.mockResolvedValue(0);
+    prismaMock.userSubscription.findMany.mockResolvedValue([
+      {
+        id: 's',
+        planId: 'plan-1',
+        provider: 'manual',
+        startsAt: new Date(),
+        expiresAt: new Date(Date.now() + 1e9),
+        plan: mockPlan()
+      }
+    ] as never);
+    await supertest(app.server)
+      .get('/api/v1/questions-bank')
+      .set('Authorization', `Bearer ${studentBearer}`);
+    expect(visibility()).toEqual({
+      OR: [{ isFreePreview: true }, { stage: 'secondary', grade: 'الصف الثالث الثانوي' }]
+    });
   });
 });

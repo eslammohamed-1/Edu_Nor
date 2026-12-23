@@ -56,7 +56,7 @@ const useAdvancedPlayer = computed(() => {
 <style scoped>
 .lesson-player {
   width: 100%;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: var(--shadow-lg);
   background-color: #000;
@@ -83,7 +83,7 @@ const useAdvancedPlayer = computed(() => {
 }
 
 .placeholder-gradient {
-  background: var(--gradient-primary);
+  background: var(--gradient-brand);
   color: var(--color-white);
   display: flex;
   flex-direction: column;
@@ -98,7 +98,7 @@ const useAdvancedPlayer = computed(() => {
   width: 96px;
   height: 96px;
   border-radius: var(--radius-full);
-  background-color: rgba(244, 168, 37, 0.85);
+  background-color: color-mix(in srgb, var(--color-action) 85%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;

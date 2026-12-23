@@ -74,4 +74,10 @@ function toggleMobile() {
   .admin-main { margin-right: 0; }
   .admin-body { padding: var(--space-md); }
 }
+
+/* عناوين الإدارة بحجم H2 */
+.admin-body :deep(h1) { font-size: var(--text-h2); }
+.admin-body :deep(.dt-th),
+.admin-body :deep(th) { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--text-secondary); }
+.admin-body :deep(tbody tr) { height: 48px; }
 </style>

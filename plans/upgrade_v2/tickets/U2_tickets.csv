@@ -20,6 +20,6 @@ U2-018,U2,Add teacher role,Extend Prisma Role enum + types/auth.ts + UserForm se
 U2-019,U2,Permission table seed,Seed permissions list + role-default permissions matrix,feature,high,done,2,"U1-006,U2-018",server/prisma/seed.ts
 U2-020,U2,can() helper enhancement,Update permissions check to merge role defaults + per-user overrides,feature,high,done,1,U2-019,app/src/lib/permissions.ts
 U2-021,U2,Audit middleware capture,Hook capturing all mutations with actor+method+url+body summary excluding passwords,feature,high,done,3,,server/src/lib/audit.ts
-U2-022,U2,Superadmin reset CLI,scripts/superadmin-reset.ts to recover access + log to audit,feature,medium,done,1,,scripts/superadmin-reset.ts
+U2-022,U2,Superadmin reset CLI,server/scripts/superadmin-reset.ts to recover access + log to audit,feature,medium,done,1,,server/scripts/superadmin-reset.ts
 U2-023,U2,Security E2E tests,Playwright cases for forgot/reset/2fa/lockout flows,test,high,done,4,"U2-005,U2-011,U2-012",e2e/security.spec.ts
 U2-024,U2,Remove maintained-only ENABLE_MOCK_AUTH,Mock auth flag must default false in production builds,refactor,high,done,1,,app/src/config/superAdmin.ts

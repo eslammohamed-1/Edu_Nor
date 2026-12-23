@@ -253,7 +253,7 @@ function isFullyCorrect(): boolean {
   padding: var(--space-md) var(--space-lg);
   background: var(--bg-card);
   border: 2px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   cursor: grab;
   outline: none;
   transition:
@@ -262,8 +262,8 @@ function isFullyCorrect(): boolean {
 }
 
 .ordering-item:focus-visible {
-  border-color: var(--color-navy);
-  box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.2);
+  border-color: var(--focus-color);
+  box-shadow: var(--focus-ring);
 }
 
 .ordering-item:active {
@@ -272,12 +272,12 @@ function isFullyCorrect(): boolean {
 
 .ordering-item--ok {
   border-color: var(--color-success);
-  background: rgba(39, 174, 96, 0.08);
+  background: var(--tint-success);
 }
 
 .ordering-item--bad {
   border-color: var(--color-error);
-  background: rgba(231, 76, 60, 0.06);
+  background: var(--tint-error);
 }
 
 .ordering-grip {
@@ -313,8 +313,8 @@ function isFullyCorrect(): boolean {
 }
 
 .ordering-btn:hover:not(:disabled) {
-  border-color: var(--color-navy);
-  color: var(--color-navy);
+  border-color: var(--color-selected);
+  color: var(--text-link);
 }
 
 .ordering-btn:disabled {
@@ -324,18 +324,18 @@ function isFullyCorrect(): boolean {
 
 .explanation {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border-inline-start: 4px solid;
   margin-top: var(--space-sm);
 }
 
 .explanation--correct {
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
   border-color: var(--color-success);
 }
 
 .explanation--wrong {
-  background-color: rgba(243, 156, 18, 0.08);
+  background-color: var(--tint-warning);
   border-color: var(--color-warning);
 }
 

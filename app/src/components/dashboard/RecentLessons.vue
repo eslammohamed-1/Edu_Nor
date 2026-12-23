@@ -13,7 +13,7 @@ defineProps<Props>();
 <template>
   <section class="recent-lessons widget">
     <header class="widget-head">
-      <h3 class="font-ar text-navy">آخر الدروس</h3>
+      <h3 class="font-ar text-brand">آخر الدروس</h3>
       <RouterLink to="/subjects?scope=my" class="view-all font-ar">عرض الكل</RouterLink>
     </header>
 
@@ -28,7 +28,7 @@ defineProps<Props>();
     <ul v-else class="lessons-list">
       <li v-for="item in lessons" :key="item.lesson.id" class="lesson-item">
         <div class="lesson-icon">
-          <AppIcon name="PlayCircle" :size="24" color="var(--color-gold)" />
+          <AppIcon name="PlayCircle" :size="24" color="var(--text-link)" />
         </div>
         <div class="lesson-info">
           <strong class="font-ar">{{ item.lesson.title }}</strong>
@@ -48,7 +48,7 @@ defineProps<Props>();
 .widget {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-lg);
   display: flex;
   flex-direction: column;
@@ -68,12 +68,12 @@ defineProps<Props>();
 
 .view-all {
   font-size: var(--text-body-sm);
-  color: var(--color-gold);
+  color: var(--text-link);
   font-weight: var(--weight-medium);
 }
 
 .view-all:hover {
-  color: var(--color-gold-dark);
+  color: var(--text-link);
 }
 
 .empty {
@@ -96,7 +96,7 @@ defineProps<Props>();
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-sm);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   transition: background-color var(--duration-fast);
 }
 
@@ -107,8 +107,8 @@ defineProps<Props>();
 .lesson-icon {
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-md);
-  background-color: rgba(244, 168, 37, 0.1);
+  border-radius: var(--radius-sm);
+  background-color: var(--tint-brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -138,5 +138,12 @@ defineProps<Props>();
 
 .resume-btn {
   flex-shrink: 0;
+}
+
+.view-all,
+.plan-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
 }
 </style>

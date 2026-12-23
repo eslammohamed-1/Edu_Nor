@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
+import { useAuthRedirect } from '@/composables/useAuthRedirect';
 import AppIcon from '@/components/common/AppIcon.vue';
 import RegisterForm from '@/components/auth/RegisterForm.vue';
 import RegisterStageStep from '@/components/auth/RegisterStageStep.vue';
@@ -10,6 +11,7 @@ import type { Stage } from '@/types/course';
 import type { SecondaryTrack } from '@/types/auth';
 
 const router = useRouter();
+const { keepRedirect } = useAuthRedirect();
 
 type WizardStep = 'stage' | 'secondary_track' | 'grade' | 'account';
 
@@ -48,7 +50,7 @@ function onSelectGrade(g: string) {
 
 function goBack() {
   if (step.value === 'stage') {
-    router.push('/login');
+    router.push(keepRedirect('/login'));
     return;
   }
   if (step.value === 'secondary_track') {
@@ -79,29 +81,29 @@ function goBack() {
     <div class="auth-decoration">
       <div class="decoration-inner">
         <RouterLink to="/" class="brand-link">
-          <AppIcon name="GraduationCap" :size="40" color="var(--color-gold)" />
-          <span class="brand-text font-en">Edu<span class="text-gold">Nor</span></span>
+          <AppIcon name="GraduationCap" :size="40" color="var(--on-surface-brand-accent)" />
+          <span class="brand-text font-en">Edu<span class="logo-accent">Nor</span></span>
         </RouterLink>
 
         <div class="decoration-content">
           <h2 class="decoration-title font-ar">
-            ابدأ رحلتك <span class="text-gold">اليوم</span>
+            ابدأ رحلتك <span class="brand-accent">اليوم</span>
           </h2>
           <p class="decoration-desc font-ar">
-            انضم لآلاف الطلاب الذين غيّروا طريقة تعلمهم مع إديو نور.
+            تدرّب على أسئلة منهجك، واعرف نقاط ضعفك قبل الامتحان.
           </p>
 
           <ul class="decoration-features">
             <li>
-              <AppIcon name="Zap" :size="20" color="var(--color-gold)" />
+              <AppIcon name="Zap" :size="20" color="var(--on-surface-brand-accent)" />
               <span class="font-ar">بدء مجاني بدون بطاقة ائتمان</span>
             </li>
             <li>
-              <AppIcon name="Users" :size="20" color="var(--color-gold)" />
+              <AppIcon name="Users" :size="20" color="var(--on-surface-brand-accent)" />
               <span class="font-ar">مجتمع طلابي داعم</span>
             </li>
             <li>
-              <AppIcon name="TrendingUp" :size="20" color="var(--color-gold)" />
+              <AppIcon name="TrendingUp" :size="20" color="var(--on-surface-brand-accent)" />
               <span class="font-ar">تتبّع تقدمك بالتفصيل</span>
             </li>
           </ul>
@@ -143,7 +145,7 @@ function goBack() {
 }
 
 .auth-decoration {
-  background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-dark) 100%);
+  background: var(--gradient-brand);
   padding: var(--space-3xl);
   display: flex;
   align-items: center;
@@ -160,7 +162,7 @@ function goBack() {
   left: -20%;
   width: 500px;
   height: 500px;
-  background: radial-gradient(circle, rgba(46, 196, 182, 0.15) 0%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--on-surface-brand-accent) 10%, transparent) 0%, transparent 70%);
   border-radius: 50%;
 }
 
@@ -178,23 +180,23 @@ function goBack() {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  color: var(--color-white);
+  color: var(--logo-main);
 }
 
 .brand-text {
-  font-size: 1.75rem;
+  font-size: var(--text-h1);
   font-weight: var(--weight-bold);
 }
 
 .decoration-title {
-  font-size: 2.5rem;
+  font-size: var(--text-display);
   line-height: 1.2;
   margin-bottom: var(--space-md);
 }
 
 .decoration-desc {
   font-size: var(--text-body-lg);
-  color: var(--color-gray-300);
+  color: var(--on-surface-brand-muted);
   margin-bottom: var(--space-xl);
 }
 
@@ -208,7 +210,7 @@ function goBack() {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  color: var(--color-gray-100);
+  color: var(--on-surface-brand);
 }
 
 .auth-form-area {
@@ -231,7 +233,7 @@ function goBack() {
   text-align: start;
 }
 .form-back:hover {
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 .account-step-wrap {
   width: 100%;
@@ -246,4 +248,6 @@ function goBack() {
     display: none;
   }
 }
+.auth-decoration { --logo-main: var(--on-surface-brand); --logo-accent: var(--on-surface-brand-accent); }
+.auth-decoration .brand-accent { color: var(--on-surface-brand-accent); }
 </style>

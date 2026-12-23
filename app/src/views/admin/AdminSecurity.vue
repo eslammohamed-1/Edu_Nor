@@ -388,13 +388,13 @@ const sessionColumns: Column<AdminSessionRow>[] = [
 }
 .page-sub {
   color: var(--text-muted);
-  font-size: 0.875rem;
-  margin-top: 0.25rem;
+  font-size: var(--text-body-sm);
+  margin-top: var(--space-xxs);
 }
 
 .panel {
   background: var(--bg-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   padding: var(--space-xl);
   display: flex;
@@ -411,24 +411,24 @@ const sessionColumns: Column<AdminSessionRow>[] = [
 .panel-title {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-xs);
   font-size: var(--text-h4);
   color: var(--text-primary);
 }
 .panel-desc {
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   color: var(--text-muted);
   line-height: 1.5;
 }
 .offline-note {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-xs);
   padding: var(--space-md);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-warning, #f59e0b) 12%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
   color: var(--text-primary);
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
 }
 
 .fields-grid {
@@ -439,26 +439,26 @@ const sessionColumns: Column<AdminSessionRow>[] = [
 .field-row {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: 6px;
   max-width: 280px;
 }
 .field-label {
-  font-size: 0.8125rem;
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--text-secondary);
 }
 .field-input {
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-input);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-input);
   color: var(--text-primary);
 }
 .check-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
+  gap: var(--space-xs);
+  font-size: var(--text-body-sm);
   color: var(--text-primary);
   cursor: pointer;
 }
@@ -474,12 +474,12 @@ const sessionColumns: Column<AdminSessionRow>[] = [
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.5rem 1rem;
-  border-radius: var(--radius-md);
+  gap: 6px;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-full);
   border: none;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   font-weight: 600;
 }
 .btn:disabled {
@@ -487,11 +487,11 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   cursor: not-allowed;
 }
 .btn-primary {
-  background: var(--color-navy);
-  color: #fff;
+  background: var(--color-action);
+  color: var(--color-on-action);
 }
 .btn-danger {
-  background: var(--color-error);
+  background: var(--color-error-strong);
   color: #fff;
 }
 .btn-ghost {
@@ -512,7 +512,7 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   flex-wrap: wrap;
   padding: var(--space-md);
   background: var(--bg-section);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 .tfa-setup {
   display: flex;
@@ -521,10 +521,10 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   align-items: flex-start;
 }
 .qr-box {
-  padding: 0.5rem;
+  padding: var(--space-xs);
   background: #fff;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -539,7 +539,7 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   min-width: 240px;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: var(--space-xs);
 }
 .secret-row {
   display: flex;
@@ -548,11 +548,11 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   flex-wrap: wrap;
 }
 .secret-code {
-  padding: 0.4rem 0.75rem;
-  border-radius: var(--radius-md);
+  padding: 6px var(--space-sm);
+  border-radius: var(--radius-sm);
   background: var(--bg-section);
   border: 1px solid var(--border-color);
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   letter-spacing: 0.08em;
 }
 .recovery-box {
@@ -560,26 +560,26 @@ const sessionColumns: Column<AdminSessionRow>[] = [
   flex-direction: column;
   gap: var(--space-md);
   padding: var(--space-lg);
-  border-radius: var(--radius-lg);
-  border: 1px solid color-mix(in srgb, var(--color-warning, #f59e0b) 45%, transparent);
-  background: color-mix(in srgb, var(--color-warning, #f59e0b) 8%, transparent);
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 8%, transparent);
 }
 .recovery-warn {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
+  gap: var(--space-xs);
+  font-size: var(--text-body-sm);
   color: var(--text-primary);
 }
 .recovery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 0.5rem;
+  gap: var(--space-xs);
 }
 .recovery-code {
   text-align: center;
-  padding: 0.4rem 0.6rem;
-  border-radius: var(--radius-md);
+  padding: 6px var(--space-xs);
+  border-radius: var(--radius-sm);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   font-weight: 600;
@@ -593,9 +593,9 @@ const sessionColumns: Column<AdminSessionRow>[] = [
 .link-danger {
   background: none;
   border: none;
-  color: var(--color-error);
+  color: var(--text-error);
   cursor: pointer;
-  font-size: 0.8125rem;
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 .link-danger:disabled {
@@ -605,22 +605,22 @@ const sessionColumns: Column<AdminSessionRow>[] = [
 
 .doc-card {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--space-sm);
   padding: var(--space-lg);
   background: var(--bg-section);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   color: var(--text-secondary);
   line-height: 1.6;
 }
 .doc-title {
   font-weight: 700;
   color: var(--text-primary);
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--space-xxs);
 }
 .doc-card a {
-  color: var(--color-navy);
+  color: var(--text-brand);
   font-weight: 600;
 }
 </style>

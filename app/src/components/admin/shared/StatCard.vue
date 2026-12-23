@@ -14,7 +14,7 @@ defineProps<{
 
 <template>
   <div class="stat-card" :class="{ loading }">
-    <div class="stat-icon-wrap" :style="color ? `background: ${color}20; color: ${color}` : ''">
+    <div class="stat-icon-wrap" :style="color ? `background: color-mix(in srgb, ${color} 12%, var(--bg-card)); color: ${color}` : ''">
       <AppIcon :name="icon" :size="24" />
     </div>
     <div class="stat-body">
@@ -37,7 +37,7 @@ defineProps<{
   gap: var(--space-md);
   padding: var(--space-lg);
   background: var(--bg-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   box-shadow: var(--shadow-sm);
   transition: box-shadow var(--duration-fast);
@@ -45,18 +45,18 @@ defineProps<{
 .stat-card:hover { box-shadow: var(--shadow-md); }
 .stat-icon-wrap {
   width: 52px; height: 52px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--bg-section);
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 .stat-body { flex: 1; min-width: 0; }
-.stat-title { font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 0.25rem; }
-.stat-value { font-size: 1.75rem; font-weight: 700; color: var(--text-primary); line-height: 1; }
-.stat-delta { font-size: 0.75rem; margin-top: 0.25rem; }
-.stat-delta.up { color: var(--color-success); }
-.stat-delta.down { color: var(--color-error); }
+.stat-title { font-size: var(--text-caption); color: var(--text-muted); margin-bottom: var(--space-xxs); }
+.stat-value { font-size: var(--text-h1); font-weight: 700; color: var(--text-primary); line-height: 1; }
+.stat-delta { font-size: var(--text-caption); margin-top: var(--space-xxs); }
+.stat-delta.up { color: var(--text-success); }
+.stat-delta.down { color: var(--text-error); }
 .stat-delta.neutral { color: var(--text-muted); }
 .stat-skeleton { height: 2rem; width: 80px; background: var(--bg-section); border-radius: var(--radius-sm); animation: pulse 1.5s ease-in-out infinite; }
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }

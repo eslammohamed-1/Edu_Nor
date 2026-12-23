@@ -127,8 +127,8 @@ const relatedQuiz = computed(() =>
   lessonId.value ? quizStore.findQuizByLessonId(lessonId.value) : undefined
 );
 
-// Sidebar: all lessons in the same subject
-const sidebarLessons = computed(() => subject.value?.lessons ?? []);
+// دروس نفس المادة التي فيها أسئلة
+const sidebarLessons = computed(() => store.siblingLessons(lessonId.value));
 
 function goToLesson(id: string) {
   router.push(`/lessons/${id}`);
@@ -163,7 +163,7 @@ async function markComplete() {
         <nav class="breadcrumb font-ar">
           <RouterLink to="/subjects">بنك الأسئلة</RouterLink>
           <AppIcon name="ChevronLeft" :size="14" />
-          <RouterLink :to="`/subjects/${subject.id}`">{{ subject.name }}</RouterLink>
+          <RouterLink :to="{ path: `/subjects/${subject.id}`, query: { grade: lessonData?.grade.id } }">{{ subject.name }}</RouterLink>
           <AppIcon name="ChevronLeft" :size="14" />
           <span class="current">{{ lesson.title }}</span>
         </nav>
@@ -178,14 +178,14 @@ async function markComplete() {
         <article class="lesson-article">
           <div class="lesson-head">
             <div>
-              <AppBadge :variant="store.isLessonComplete(lesson.id) ? 'success' : 'teal'">
+              <AppBadge :variant="store.isLessonComplete(lesson.id) ? 'success' : 'primary'">
                 {{ store.isLessonComplete(lesson.id) ? 'مكتمل' : 'قيد التدريب' }}
               </AppBadge>
-              <h1 class="lesson-title text-navy font-ar">{{ lesson.title }}</h1>
+              <h1 class="lesson-title text-brand font-ar">{{ lesson.title }}</h1>
               <p v-if="lesson.description" class="lesson-desc text-secondary font-ar">{{ lesson.description }}</p>
               <div class="lesson-meta">
                 <span>
-                  <AppIcon name="HelpCircle" :size="16" color="var(--color-gold)" />
+                  <AppIcon name="HelpCircle" :size="16" color="var(--text-link)" />
                   {{ lessonQuestionCount }} سؤال متاح
                 </span>
                 <span>
@@ -202,7 +202,7 @@ async function markComplete() {
                 @click="toggleBookmark"
               >
                 <AppIcon :name="isBookmarked ? 'BookmarkCheck' : 'Bookmark'" :size="18" />
-                <span style="margin-inline-start: 6px">{{ isBookmarked ? 'محفوظ' : 'حفظ الدرس' }}</span>
+                <span>{{ isBookmarked ? 'محفوظ' : 'حفظ الدرس' }}</span>
               </AppButton>
               <AppButton
                 v-if="canUseNotesApi"
@@ -210,7 +210,7 @@ async function markComplete() {
                 @click="showNoteEditor = !showNoteEditor"
               >
                 <AppIcon name="NotebookPen" :size="18" />
-                <span style="margin-inline-start: 6px">ملاحظتي</span>
+                <span>ملاحظتي</span>
               </AppButton>
               <AppButton
                 :variant="store.isLessonComplete(lesson.id) ? 'ghost' : 'primary'"
@@ -220,7 +220,7 @@ async function markComplete() {
                   :name="store.isLessonComplete(lesson.id) ? 'CheckCircle2' : 'Circle'"
                   :size="18"
                 />
-                <span style="margin-inline-start: 6px">
+                <span>
                   {{ store.isLessonComplete(lesson.id) ? 'تم الإتمام' : 'تحديد كمكتمل' }}
                 </span>
               </AppButton>
@@ -230,9 +230,9 @@ async function markComplete() {
           <!-- Lesson Question Bank Card -->
           <section class="qb-lesson-card">
             <div class="qb-lesson-info">
-              <AppIcon name="Zap" :size="32" color="var(--color-gold)" />
+              <AppIcon name="Zap" :size="32" color="var(--text-link)" />
               <div>
-                <h3 class="font-ar text-navy">بنك أسئلة الدرس</h3>
+                <h3 class="font-ar text-brand">بنك أسئلة الدرس</h3>
                 <p class="font-ar text-secondary">
                   {{ lessonQuestionCount > 0 ? `يوجد ${lessonQuestionCount} سؤال مرتبط بهذا الدرس.` : 'ابدأ التدريب على أسئلة هذا الدرس أو خصص اختباراً سريعاً.' }}
                 </p>
@@ -250,7 +250,7 @@ async function markComplete() {
 
           <!-- Collapsible Note Editor -->
           <section v-if="canUseNotesApi && showNoteEditor" class="note-editor-card animate-fade-in">
-            <label class="note-label font-ar text-navy" :for="`note-${lesson.id}`">
+            <label class="note-label font-ar text-brand" :for="`note-${lesson.id}`">
               ملاحظتي على هذا الدرس
             </label>
             <textarea
@@ -268,18 +268,18 @@ async function markComplete() {
 
           <!-- Sections -->
           <div v-if="lesson.sections && lesson.sections.length > 0" class="sections-list">
-            <h3 class="font-ar text-navy sections-heading">
-              <AppIcon name="Layers" :size="20" color="var(--color-gold)" />
+            <h3 class="font-ar text-brand sections-heading">
+              <AppIcon name="Layers" :size="20" color="var(--text-link)" />
               أقسام الدرس
             </h3>
             <div v-for="section in lesson.sections" :key="section.id" class="section-item">
               <AppIcon
                 :name="section.hasQuiz ? 'HelpCircle' : 'FileText'"
                 :size="18"
-                :color="section.hasQuiz ? 'var(--color-gold)' : 'var(--color-navy)'"
+                color="var(--text-link)"
               />
               <span class="font-ar">{{ section.title }}</span>
-              <AppBadge v-if="section.hasQuiz" variant="gold" size="sm">اختبار</AppBadge>
+              <AppBadge v-if="section.hasQuiz" variant="primary" size="sm">اختبار</AppBadge>
             </div>
           </div>
 
@@ -287,9 +287,9 @@ async function markComplete() {
 
           <div v-if="relatedQuiz" class="lesson-quiz-banner">
             <div class="quiz-banner-info">
-              <AppIcon name="HelpCircle" :size="32" color="var(--color-gold)" />
+              <AppIcon name="HelpCircle" :size="32" color="var(--text-link)" />
               <div>
-                <h3 class="font-ar text-navy">اختبار الدرس: {{ relatedQuiz.title }}</h3>
+                <h3 class="font-ar text-brand">اختبار الدرس: {{ relatedQuiz.title }}</h3>
                 <p class="font-ar text-secondary">قس مدى استيعابك لهذا الدرس بإجراء اختبار سريع مكون من {{ relatedQuiz.questions.length }} سؤال.</p>
               </div>
             </div>
@@ -327,7 +327,7 @@ async function markComplete() {
 
       <aside class="lesson-sidebar">
         <div class="sidebar-head">
-          <h3 class="font-ar text-navy">دروس المادة</h3>
+          <h3 class="font-ar text-brand">دروس المادة</h3>
           <p class="font-ar text-secondary">{{ sidebarLessons.length }} درس</p>
         </div>
         <div class="sidebar-lessons">
@@ -352,7 +352,7 @@ async function markComplete() {
 
     <div v-else class="not-found">
       <AppIcon name="SearchX" :size="64" color="var(--text-muted)" />
-      <h2 class="text-navy font-ar">لم يتم العثور على الدرس</h2>
+      <h2 class="text-brand font-ar">لم يتم العثور على الدرس</h2>
       <RouterLink to="/subjects">
         <AppButton>العودة إلى بنك الأسئلة</AppButton>
       </RouterLink>
@@ -362,7 +362,7 @@ async function markComplete() {
 
 <style scoped>
 .lesson-page {
-  padding: var(--space-xl) 0;
+  padding: var(--page-top) 0 var(--page-bottom);
 }
 
 .lesson-layout {
@@ -389,12 +389,12 @@ async function markComplete() {
 }
 
 .breadcrumb a { color: var(--text-secondary); }
-.breadcrumb a:hover { color: var(--color-navy); }
-.breadcrumb .current { color: var(--color-navy); font-weight: var(--weight-semibold); }
+.breadcrumb a:hover { color: var(--text-link); }
+.breadcrumb .current { color: var(--text-link); font-weight: var(--weight-semibold); }
 
 .lesson-article {
   background-color: var(--bg-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-xl);
   margin-top: var(--space-lg);
   border: 1px solid var(--border-color);
@@ -433,9 +433,9 @@ async function markComplete() {
 }
 
 .sections-list {
-  background-color: rgba(244, 168, 37, 0.04);
+  background-color: var(--tint-brand);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   padding: var(--space-lg);
   margin-bottom: var(--space-xl);
 }
@@ -469,9 +469,9 @@ async function markComplete() {
 }
 
 .lesson-quiz-banner {
-  background: linear-gradient(135deg, var(--bg-section) 0%, rgba(244, 168, 37, 0.05) 100%);
+  background: linear-gradient(135deg, var(--bg-section) 0%, var(--tint-brand) 100%);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   padding: var(--space-xl);
   margin-bottom: var(--space-xl);
   display: flex;
@@ -491,7 +491,7 @@ async function markComplete() {
 
 .quiz-banner-info h3 {
   font-size: var(--text-h4);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-xxs);
 }
 
 .quiz-banner-info p {
@@ -512,7 +512,7 @@ async function markComplete() {
   gap: var(--space-sm);
   padding: var(--space-md);
   background-color: var(--bg-section);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   flex: 1;
   max-width: 240px;
   text-align: start;
@@ -520,8 +520,8 @@ async function markComplete() {
 }
 
 .nav-btn:hover:not(:disabled) {
-  background-color: var(--color-gold);
-  color: var(--color-navy);
+  background-color: var(--tint-brand);
+  color: var(--text-link);
 }
 
 .nav-btn:disabled {
@@ -547,7 +547,7 @@ async function markComplete() {
 .lesson-sidebar {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   overflow: hidden;
   height: fit-content;
   position: sticky;
@@ -594,12 +594,12 @@ async function markComplete() {
 
 .sidebar-lesson:hover {
   background-color: var(--bg-section);
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 
 .sidebar-lesson--active {
-  background-color: rgba(244, 168, 37, 0.1);
-  color: var(--color-navy);
+  background-color: var(--tint-brand);
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
 }
 
@@ -636,9 +636,9 @@ async function markComplete() {
   gap: var(--space-md);
   padding: var(--space-lg);
   margin: var(--space-lg) 0;
-  border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--color-teal) 10%, var(--bg-card));
-  border: 1px solid color-mix(in srgb, var(--color-teal) 35%, var(--border-color));
+  border-radius: var(--radius-lg);
+  background: var(--tint-brand);
+  border: 1px solid color-mix(in srgb, var(--color-action) 35%, var(--border-color));
 }
 
 .qb-lesson-info {
@@ -659,7 +659,7 @@ async function markComplete() {
   gap: var(--space-sm);
   padding: var(--space-lg);
   margin-bottom: var(--space-lg);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: var(--bg-section);
 }
@@ -671,7 +671,7 @@ async function markComplete() {
 .note-textarea {
   width: 100%;
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-primary);
@@ -686,17 +686,33 @@ async function markComplete() {
 }
 
 .notes-link {
-  color: var(--color-teal);
+  color: var(--text-link);
   font-size: var(--text-body-sm);
   text-decoration: none;
 }
 
 @media (max-width: 992px) {
   .lesson-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .lesson-sidebar {
     position: static;
   }
+}
+
+.breadcrumb a,
+.notes-link { display: inline-flex; align-items: center; min-height: 32px; }
+.sidebar-lesson { min-height: 44px; }
+
+@media (max-width: 602px) {
+  .lesson-article { padding: var(--space-md); }
+  .lesson-head-actions,
+  .qb-lesson-actions { flex-direction: column; align-items: stretch; width: 100%; }
+  .lesson-head-actions :deep(.app-btn),
+  .qb-lesson-actions :deep(.app-btn) { width: 100%; white-space: normal; }
+  .qb-lesson-card,
+  .lesson-quiz-banner { padding: var(--space-md); }
+  .quiz-banner-info { min-width: 0; flex-basis: 100%; }
+  .lesson-quiz-banner :deep(.app-btn) { width: 100%; }
 }
 </style>

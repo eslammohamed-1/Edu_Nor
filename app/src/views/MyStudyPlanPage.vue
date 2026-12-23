@@ -46,7 +46,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
   <div class="study-plan-page container">
     <header class="page-head">
       <div>
-        <h1 class="font-ar text-navy page-title">خطتي الدراسية</h1>
+        <h1 class="font-ar text-brand page-title">خطتي الدراسية</h1>
         <p class="text-secondary font-ar page-sub">
           ترتيب مقترح حسب تسلسل المحتوى وتقدّمك المحفوظ على الخادم.
         </p>
@@ -70,7 +70,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
         <RouterLink :to="`/lessons/${nextLesson.lessonId}`">
           <AppButton size="lg">
             <AppIcon name="PlayCircle" :size="20" />
-            <span style="margin-inline-start: 8px">متابعة الدرس</span>
+            <span>متابعة الدرس</span>
           </AppButton>
         </RouterLink>
       </section>
@@ -84,7 +84,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
       </section>
 
       <section v-if="items.length > 0" class="list-section">
-        <h3 class="list-heading font-ar text-navy">كل الدروس (بالترتيب)</h3>
+        <h3 class="list-heading font-ar text-brand">كل الدروس (بالترتيب)</h3>
         <ul class="plan-list">
           <li
             v-for="it in items"
@@ -110,7 +110,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
 
 <style scoped>
 .study-plan-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 900px;
   margin: 0 auto;
 }
@@ -138,7 +138,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xxs);
-  color: var(--color-navy);
+  color: var(--text-link);
   text-decoration: none;
   font-size: var(--text-body-sm);
 }
@@ -153,18 +153,18 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
 }
 
 .state--err {
-  color: var(--color-error);
+  color: var(--text-error);
 }
 
 .hero-next {
   padding: var(--space-xl);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   background: linear-gradient(
     135deg,
-    rgba(30, 58, 95, 0.08) 0%,
-    rgba(244, 168, 37, 0.12) 100%
+    var(--tint-brand) 0%,
+    var(--tint-brand) 100%
   );
-  border: 2px solid rgba(244, 168, 37, 0.35);
+  border: 2px solid color-mix(in srgb, var(--color-selected-border) 35%, transparent);
   margin-bottom: var(--space-2xl);
   text-align: center;
 }
@@ -172,8 +172,8 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
 .hero-next__badge {
   display: inline-block;
   padding: var(--space-xxs) var(--space-md);
-  background: var(--color-gold);
-  color: var(--color-navy);
+  background: var(--color-action);
+  color: var(--color-on-action);
   font-weight: var(--weight-bold);
   border-radius: var(--radius-full);
   font-size: var(--text-body-sm);
@@ -183,7 +183,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
 .hero-next__title {
   margin: 0 0 var(--space-sm);
   font-size: var(--text-h3);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .hero-next__meta {
@@ -194,7 +194,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
 .all-good {
   padding: var(--space-lg);
   background: var(--bg-section);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   margin-bottom: var(--space-xl);
 }
 
@@ -220,12 +220,12 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
   padding: var(--space-md);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 .plan-row--next {
-  border-color: var(--color-gold);
-  box-shadow: 0 0 0 1px rgba(244, 168, 37, 0.25);
+  border-color: var(--color-selected-border);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-selected-border) 25%, transparent);
 }
 
 .plan-row.is-done {
@@ -242,7 +242,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
 .next-tag {
   font-size: var(--text-caption);
   font-weight: var(--weight-bold);
-  color: var(--color-gold);
+  color: var(--text-link);
 }
 
 .plan-title {
@@ -264,7 +264,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
 }
 
 .plan-link {
-  color: var(--color-navy);
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
   text-decoration: none;
 }
@@ -278,4 +278,7 @@ function statusClass(s: StudyPlanLessonItem['status']): string {
     grid-template-columns: 1fr;
   }
 }
+
+.plan-link,
+.back-link { min-height: 32px; display: inline-flex; align-items: center; }
 </style>

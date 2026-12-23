@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import AppButton from '@/components/common/AppButton.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import NotificationBell from '@/components/common/NotificationBell.vue';
@@ -8,11 +8,40 @@ import { useTheme } from '@/composables/useTheme';
 import { useAuth } from '@/composables/useAuth';
 
 const router = useRouter();
+const route = useRoute();
 const { isDark, toggle } = useTheme();
 const { isAuthenticated, user, logout, isSuperAdmin } = useAuth();
 
 const isMobileMenuOpen = ref(false);
 const isUserMenuOpen = ref(false);
+const userMenuRef = ref<HTMLElement | null>(null);
+
+function onPointerDown(e: PointerEvent) {
+  if (!userMenuRef.value?.contains(e.target as Node)) isUserMenuOpen.value = false;
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key !== 'Escape') return;
+  isUserMenuOpen.value = false;
+  isMobileMenuOpen.value = false;
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', onPointerDown);
+  document.addEventListener('keydown', onKeydown);
+});
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onPointerDown);
+  document.removeEventListener('keydown', onKeydown);
+});
+
+watch(
+  () => route.fullPath,
+  () => {
+    isUserMenuOpen.value = false;
+    isMobileMenuOpen.value = false;
+  }
+);
 
 function closeMobile() {
   isMobileMenuOpen.value = false;
@@ -29,8 +58,8 @@ async function handleLogout() {
   <nav class="the-navbar shadow-sm">
     <div class="container navbar-container">
       <RouterLink to="/" class="navbar-logo">
-        <AppIcon name="GraduationCap" :size="32" color="var(--color-gold)" />
-        <span class="logo-text font-en">Edu<span class="text-gold">Nor</span></span>
+        <AppIcon name="GraduationCap" :size="32" color="var(--logo-accent)" />
+        <span class="logo-text font-en">Edu<span class="logo-accent">Nor</span></span>
       </RouterLink>
 
       <div class="navbar-links hidden-mobile">
@@ -39,15 +68,6 @@ async function handleLogout() {
         <RouterLink to="/practice" class="nav-link font-ar">كوّن اختبار</RouterLink>
         <RouterLink to="/quiz" class="nav-link font-ar">الاختبارات</RouterLink>
         <RouterLink v-if="isAuthenticated" to="/dashboard" class="nav-link font-ar">لوحتي</RouterLink>
-        <RouterLink v-if="isAuthenticated" to="/my-attempts" class="nav-link font-ar hidden-mobile">
-          محاولاتي
-        </RouterLink>
-        <RouterLink v-if="isAuthenticated" to="/my-mistakes" class="nav-link font-ar hidden-mobile">
-          أخطائي
-        </RouterLink>
-        <RouterLink v-if="isAuthenticated" to="/leaderboard" class="nav-link font-ar hidden-mobile">
-          المتصدرون
-        </RouterLink>
         <RouterLink to="/pricing" class="nav-link font-ar">الاشتراكات</RouterLink>
         <RouterLink
           v-if="isSuperAdmin"
@@ -61,7 +81,7 @@ async function handleLogout() {
       <div class="navbar-actions">
         <NotificationBell v-if="isAuthenticated" />
         <button
-          class="theme-toggle"
+          class="icon-btn theme-toggle"
           @click="toggle"
           :title="isDark ? 'الوضع الفاتح' : 'الوضع الليلي'"
           aria-label="تبديل الوضع"
@@ -69,15 +89,16 @@ async function handleLogout() {
           <AppIcon :name="isDark ? 'Sun' : 'Moon'" :size="20" />
         </button>
 
-        <div v-if="isAuthenticated && user" class="user-menu-wrap hidden-mobile">
+        <div v-if="isAuthenticated && user" ref="userMenuRef" class="user-menu-wrap hidden-mobile">
           <button
             class="user-menu-btn"
             @click="isUserMenuOpen = !isUserMenuOpen"
             aria-label="قائمة المستخدم"
+            :aria-expanded="isUserMenuOpen"
           >
             <span class="user-avatar font-en">{{ user.name.charAt(0).toUpperCase() }}</span>
             <span class="user-name-short font-ar">{{ user.name }}</span>
-            <AppIcon name="ChevronDown" :size="16" />
+            <AppIcon name="ChevronDown" :size="16" class="chevron" />
           </button>
           <div v-if="isUserMenuOpen" class="user-dropdown shadow-lg" @click="isUserMenuOpen = false">
             <RouterLink to="/dashboard" class="dropdown-item font-ar">
@@ -91,6 +112,14 @@ async function handleLogout() {
             <RouterLink to="/my-mistakes" class="dropdown-item font-ar">
               <AppIcon name="AlertTriangle" :size="16" />
               بنك أخطائي
+            </RouterLink>
+            <RouterLink to="/leaderboard" class="dropdown-item font-ar">
+              <AppIcon name="TrendingUp" :size="16" />
+              المتصدرون
+            </RouterLink>
+            <RouterLink to="/study-plan" class="dropdown-item font-ar">
+              <AppIcon name="Target" :size="16" />
+              خطتي الدراسية
             </RouterLink>
             <RouterLink to="/certificates" class="dropdown-item font-ar">
               <AppIcon name="Award" :size="16" />
@@ -129,7 +158,7 @@ async function handleLogout() {
         </div>
 
         <button
-          class="mobile-toggle show-mobile"
+          class="icon-btn mobile-toggle show-mobile"
           @click="isMobileMenuOpen = true"
           aria-label="فتح القائمة"
         >
@@ -149,12 +178,12 @@ async function handleLogout() {
       <Transition name="slide-right">
         <div v-if="isMobileMenuOpen" class="mobile-drawer shadow-xl">
           <div class="drawer-header">
-            <span class="logo-text font-en">Edu<span class="text-gold">Nor</span></span>
-            <button @click="closeMobile" aria-label="إغلاق">
+            <span class="logo-text font-en">Edu<span class="logo-accent">Nor</span></span>
+            <button class="icon-btn" @click="closeMobile" aria-label="إغلاق">
               <AppIcon name="X" :size="24" />
             </button>
           </div>
-          <div class="drawer-links p-lg flex flex-col gap-lg">
+          <div class="drawer-links flex flex-col">
             <RouterLink to="/" class="nav-link font-ar" @click="closeMobile">الرئيسية</RouterLink>
             <RouterLink to="/subjects" class="nav-link font-ar" @click="closeMobile">بنك الأسئلة</RouterLink>
             <RouterLink to="/practice" class="nav-link font-ar" @click="closeMobile">كوّن اختبار</RouterLink>
@@ -166,6 +195,7 @@ async function handleLogout() {
             <RouterLink v-if="isAuthenticated" to="/certificates" class="nav-link font-ar" @click="closeMobile">شهاداتي</RouterLink>
             <RouterLink v-if="isAuthenticated" to="/my-notes" class="nav-link font-ar" @click="closeMobile">ملاحظاتي</RouterLink>
             <RouterLink v-if="isAuthenticated" to="/leaderboard" class="nav-link font-ar" @click="closeMobile">المتصدرون</RouterLink>
+            <RouterLink v-if="isAuthenticated" to="/study-plan" class="nav-link font-ar" @click="closeMobile">خطتي الدراسية</RouterLink>
             <RouterLink
               v-if="isSuperAdmin"
               to="/admin"
@@ -175,7 +205,7 @@ async function handleLogout() {
               إدارة المنصة
             </RouterLink>
 
-            <div class="flex flex-col gap-md pt-lg">
+            <div class="drawer-actions flex flex-col gap-md">
               <template v-if="isAuthenticated">
                 <RouterLink to="/profile" @click="closeMobile">
                   <AppButton block variant="secondary">الملف الشخصي</AppButton>
@@ -217,65 +247,87 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-md);
 }
 
 .navbar-logo {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+  min-height: 40px;
   text-decoration: none;
 }
 
 .logo-text {
-  font-size: 1.5rem;
+  font-size: var(--text-h2);
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--logo-main);
 }
-
-[data-theme="dark"] .logo-text { color: var(--color-white); }
 
 .navbar-links {
   display: flex;
-  gap: var(--space-xl);
+  gap: var(--space-lg);
 }
 
 .nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  white-space: nowrap;
+  font-size: var(--text-body-sm);
   font-weight: var(--weight-medium);
   color: var(--text-secondary);
   transition: color var(--duration-fast);
 }
 
-.nav-link:hover,
-.router-link-active {
-  color: var(--color-navy);
+.nav-link:hover {
+  color: var(--text-link);
 }
 
-.nav-link--admin {
-  color: var(--color-gold) !important;
+.nav-link.router-link-active {
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
 }
 
-[data-theme="dark"] .nav-link:hover,
-[data-theme="dark"] .router-link-active {
-  color: var(--color-gold);
+.navbar-links .nav-link.router-link-active::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 2px;
+  height: 2px;
+  background: var(--color-selected-border);
+}
+
+.nav-link--admin,
+.nav-link--admin.router-link-active,
+.nav-link--admin:hover {
+  color: var(--text-link);
+  font-weight: var(--weight-semibold);
 }
 
 .navbar-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-xs);
 }
 
-.theme-toggle {
-  color: var(--text-secondary);
-  padding: var(--space-xs);
+.icon-btn,
+.navbar-actions :deep(.bell-btn) {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--radius-full);
+  color: var(--text-secondary);
   transition: background-color var(--duration-fast);
 }
 
-.theme-toggle:hover {
+.icon-btn:hover {
   background-color: var(--bg-section);
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 
 .user-menu-wrap {
@@ -286,16 +338,24 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  padding: var(--space-xxs) var(--space-xs);
+  height: 40px;
+  padding-inline: var(--space-xxs) var(--space-sm);
   border-radius: var(--radius-full);
   background-color: var(--bg-section);
-  transition: all var(--duration-fast);
+  transition: background-color var(--duration-fast);
   color: var(--text-primary);
 }
 
 .user-menu-btn:hover {
-  background-color: var(--color-gold);
-  color: var(--color-navy);
+  background-color: var(--tint-brand);
+}
+
+.chevron {
+  transition: transform 0.3s;
+}
+
+.user-menu-btn[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
 }
 
 .user-avatar {
@@ -304,7 +364,7 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--gradient-primary);
+  background: var(--gradient-brand);
   color: var(--color-white);
   border-radius: var(--radius-full);
   font-weight: var(--weight-bold);
@@ -324,7 +384,9 @@ async function handleLogout() {
   position: absolute;
   top: calc(100% + 8px);
   inset-inline-end: 0;
-  min-width: 220px;
+  min-width: 232px;
+  max-height: calc(100vh - var(--navbar-height) - 24px);
+  overflow-y: auto;
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
@@ -337,13 +399,15 @@ async function handleLogout() {
 
 .dropdown-item {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-sm);
-  padding: var(--space-xs) var(--space-sm);
+  min-height: 44px;
+  padding-inline: var(--space-sm);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   font-size: var(--text-body-sm);
-  text-align: inherit;
+  text-align: start;
   font-weight: var(--weight-medium);
   transition: background-color var(--duration-fast);
   width: 100%;
@@ -354,47 +418,70 @@ async function handleLogout() {
 }
 
 .dropdown-item--danger {
-  color: var(--color-error);
+  color: var(--text-error);
   border-top: 1px solid var(--border-color);
-  margin-top: var(--space-xxs);
-  padding-top: var(--space-sm);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1100px) {
+  .user-name-short { display: none; }
+}
+
+@media (max-width: 1024px) {
   .hidden-mobile { display: none; }
 }
 
-@media (min-width: 769px) {
+@media (min-width: 1025px) {
   .show-mobile { display: none; }
 }
 
 .mobile-overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--color-overlay);
   z-index: calc(var(--z-drawer) - 1);
 }
 
 .mobile-drawer {
   position: fixed;
   top: 0;
+  bottom: 0;
   inset-inline-end: 0;
-  width: 280px;
-  height: 100%;
+  width: min(280px, 86vw);
+  overflow-y: auto;
   background-color: var(--bg-card);
+  color: var(--text-primary);
   z-index: var(--z-drawer);
-  display: flex;
-  flex-direction: column;
 }
 
 .drawer-header {
-  padding: var(--space-lg);
+  padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
 
+.drawer-links {
+  padding: var(--space-md);
+  gap: var(--space-xxs);
+}
+
+.drawer-links .nav-link {
+  min-height: 48px;
+  flex-shrink: 0;
+  padding-inline: var(--space-sm);
+  border-radius: var(--radius-sm);
+}
+
+.drawer-links .nav-link.router-link-active {
+  background: var(--tint-brand);
+}
+
+.drawer-actions {
+  padding-top: var(--space-md);
+}
+
+/* الدرج على يسار الشاشة في RTL فينزلق من اليسار */
 .slide-right-enter-active,
 .slide-right-leave-active {
   transition: transform 0.3s var(--ease-smooth);
@@ -402,6 +489,11 @@ async function handleLogout() {
 
 .slide-right-enter-from,
 .slide-right-leave-to {
+  transform: translateX(-100%);
+}
+
+[dir="ltr"] .slide-right-enter-from,
+[dir="ltr"] .slide-right-leave-to {
   transform: translateX(100%);
 }
 
@@ -414,7 +506,4 @@ async function handleLogout() {
 .fade-leave-to {
   opacity: 0;
 }
-
-.pt-lg { padding-top: var(--space-lg); }
-.p-lg { padding: var(--space-lg); }
 </style>

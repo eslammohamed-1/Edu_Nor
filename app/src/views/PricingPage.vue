@@ -184,10 +184,10 @@ onMounted(() => {
   <div class="pricing-page container">
     <header class="pricing-head">
       <div class="head-badge font-ar">
-        <AppIcon name="Crown" :size="16" color="var(--color-gold)" />
+        <AppIcon name="Crown" :size="16" color="var(--text-link)" />
         <span>باقات بنك الأسئلة</span>
       </div>
-      <h1 class="font-ar text-navy">اشترك وتدرّب بلا حدود</h1>
+      <h1 class="font-ar text-brand">اشترك وتدرّب بلا حدود</h1>
       <p class="font-ar text-secondary">
         جرّب المنصة مجاناً يومياً، أو افتح بنك الأسئلة الكامل بالشرح والتحليل عبر باقة شهرية أو كود تفعيل.
       </p>
@@ -217,10 +217,10 @@ onMounted(() => {
     <section class="redeem-card">
       <div class="redeem-info">
         <div class="redeem-icon">
-          <AppIcon name="Ticket" :size="26" color="var(--color-gold)" />
+          <AppIcon name="Ticket" :size="26" color="var(--text-link)" />
         </div>
         <div>
-          <h2 class="font-ar text-navy">معاك كود تفعيل؟</h2>
+          <h2 class="font-ar text-brand">معاك كود تفعيل؟</h2>
           <p class="font-ar text-secondary">أدخل كود الاشتراك الذي حصلت عليه لتفعيل باقتك فوراً.</p>
         </div>
       </div>
@@ -248,7 +248,7 @@ onMounted(() => {
     <section v-else class="plans-grid">
       <article v-for="plan in plans" :key="plan.id" class="plan-card">
         <div class="plan-top">
-          <h3 class="font-ar text-navy">{{ plan.name }}</h3>
+          <h3 class="font-ar text-brand">{{ plan.name }}</h3>
           <AppBadge v-if="plan.stage" variant="info" size="sm">
             {{ stageLabel(plan.stage) }} {{ plan.grade ? `— ${plan.grade}` : '' }}
           </AppBadge>
@@ -271,7 +271,7 @@ onMounted(() => {
         <div class="plan-actions">
           <AppButton block @click="openVodafoneModal(plan)">
             <AppIcon name="Wallet" :size="16" />
-            <span style="margin-inline-start: 6px">الدفع عبر فودافون كاش</span>
+            <span>الدفع عبر فودافون كاش</span>
           </AppButton>
           <AppButton
             block
@@ -280,7 +280,7 @@ onMounted(() => {
             @click="startPaymob(plan)"
           >
             <AppIcon name="CreditCard" :size="16" />
-            <span style="margin-inline-start: 6px">
+            <span>
               {{ config?.paymobConfigured ? 'الدفع بالبطاقة (Paymob)' : 'Paymob (قريباً)' }}
             </span>
           </AppButton>
@@ -290,7 +290,7 @@ onMounted(() => {
 
     <!-- User Payment Orders -->
     <section v-if="summary && summary.orders.length > 0" class="orders-section">
-      <h2 class="font-ar text-navy">طلبات الدفع السابقة</h2>
+      <h2 class="font-ar text-brand">طلبات الدفع السابقة</h2>
       <div class="orders-list">
         <div v-for="o in summary.orders" :key="o.id" class="order-row font-ar">
           <div>
@@ -355,55 +355,55 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.pricing-page { padding: var(--space-2xl) var(--space-md) var(--space-4xl); max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-xl); }
+.pricing-page { padding-block: var(--page-top) var(--page-bottom); max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-xl); }
 .pricing-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); }
-.head-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-gold) 15%, transparent); color: var(--color-navy); font-size: var(--text-caption); font-weight: 700; }
+.head-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: var(--radius-full); background: color-mix(in srgb, var(--color-action) 15%, transparent); color: var(--text-brand); font-size: var(--text-caption); font-weight: 700; }
 .pricing-head h1 { font-size: var(--text-h1); }
 .pricing-head p { max-width: 620px; }
 
-.status-card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-lg); border-radius: var(--radius-xl); background: var(--bg-card); border: 1px solid var(--border-color); }
+.status-card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-lg); border-radius: var(--radius-lg); background: var(--bg-card); border: 1px solid var(--border-color); }
 .status-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.active-subs { display: flex; flex-direction: column; gap: 4px; }
+.active-subs { display: flex; flex-direction: column; gap: var(--space-xxs); }
 .sub-line { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center; }
 .status-desc { font-size: var(--text-body-sm); color: var(--text-secondary); }
 .muted { color: var(--text-muted); font-size: var(--text-caption); }
 
-.redeem-card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); flex-wrap: wrap; padding: var(--space-xl); border-radius: var(--radius-xl); background: color-mix(in srgb, var(--color-gold) 10%, var(--bg-card)); border: 1.5px solid color-mix(in srgb, var(--color-gold) 40%, var(--border-color)); }
+.redeem-card { display: flex; align-items: center; justify-content: space-between; gap: var(--space-lg); flex-wrap: wrap; padding: var(--space-xl); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-action) 10%, var(--bg-card)); border: 1.5px solid color-mix(in srgb, var(--color-selected-border) 40%, var(--border-color)); }
 .redeem-info { display: flex; align-items: center; gap: var(--space-md); flex: 1; min-width: 240px; }
-.redeem-icon { width: 52px; height: 52px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-gold) 18%, transparent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.redeem-icon { width: 52px; height: 52px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-action) 18%, transparent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .redeem-info h2 { font-size: var(--text-h4); margin-bottom: 2px; }
 .redeem-info p { font-size: var(--text-body-sm); }
 .redeem-form { display: flex; gap: var(--space-sm); flex-wrap: wrap; align-items: center; }
-.redeem-input { height: 42px; min-width: 210px; padding: 0 var(--space-md); border-radius: var(--radius-md); border: 1.5px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.redeem-input { height: 42px; min-width: 210px; padding: 0 var(--space-md); border-radius: var(--radius-sm); border: 1.5px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 
-.state-card { text-align: center; padding: var(--space-3xl); border-radius: var(--radius-xl); background: var(--bg-card); border: 1px solid var(--border-color); }
+.state-card { text-align: center; padding: var(--space-3xl); border-radius: var(--radius-lg); background: var(--bg-card); border: 1px solid var(--border-color); }
 .plans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-lg); }
-.plan-card { background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-xl); padding: var(--space-xl); display: flex; flex-direction: column; gap: var(--space-md); }
+.plan-card { background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--space-xl); display: flex; flex-direction: column; gap: var(--space-md); }
 .plan-top { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .plan-top h3 { font-size: var(--text-h3); }
 .plan-desc { font-size: var(--text-body-sm); }
 .plan-price { display: flex; align-items: baseline; gap: 6px; padding: var(--space-sm) 0; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
-.price-num { font-size: 2.25rem; font-weight: 800; color: var(--color-navy); }
+.price-num { font-size: var(--text-h1); font-weight: 800; color: var(--text-brand); }
 .price-cur { font-size: var(--text-body-sm); color: var(--text-secondary); }
 .plan-features { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-xs); flex: 1; }
-.plan-features li { display: flex; align-items: center; gap: 8px; font-size: var(--text-body-sm); }
+.plan-features li { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-body-sm); }
 .plan-actions { display: flex; flex-direction: column; gap: var(--space-xs); margin-top: var(--space-sm); }
 
 .orders-section { display: flex; flex-direction: column; gap: var(--space-md); }
 .orders-section h2 { font-size: var(--text-h3); }
 .orders-list { display: flex; flex-direction: column; gap: var(--space-sm); }
-.order-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md) var(--space-lg); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); }
+.order-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md) var(--space-lg); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
 .order-right { display: flex; align-items: center; gap: var(--space-sm); }
-.order-amount { font-weight: 700; color: var(--color-navy); }
-.order-note { font-size: var(--text-caption); color: var(--color-error); margin-top: 4px; }
+.order-amount { font-weight: 700; color: var(--text-brand); }
+.order-note { font-size: var(--text-caption); color: var(--text-error); margin-top: var(--space-xxs); }
 
 .vf-modal { display: flex; flex-direction: column; gap: var(--space-md); }
 .vf-instructions { font-size: var(--text-body-sm); color: var(--text-secondary); line-height: 1.6; }
-.wallet-box { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-md); border-radius: var(--radius-lg); background: var(--bg-section); border: 1px solid var(--border-color); }
-.wallet-num { display: block; font-size: 1.25rem; color: var(--color-navy); margin-top: 2px; }
-.copy-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-color); background: var(--bg-card); cursor: pointer; font-weight: 600; }
-.wallet-warn { color: var(--color-error); font-size: var(--text-body-sm); }
+.wallet-box { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding: var(--space-md); border-radius: var(--radius-md); background: var(--bg-section); border: 1px solid var(--border-color); }
+.wallet-num { display: block; font-size: var(--text-h3); color: var(--text-brand); margin-top: 2px; }
+.copy-btn { display: inline-flex; align-items: center; gap: var(--space-xxs); padding: 6px var(--space-sm); border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-card); cursor: pointer; font-weight: 600; }
+.wallet-warn { color: var(--text-error); font-size: var(--text-body-sm); }
 .vf-amount { font-size: var(--text-body); }
-.field { display: flex; flex-direction: column; gap: 4px; font-size: var(--text-body-sm); font-weight: 600; }
-.f-input { height: 42px; padding: 0 var(--space-md); border-radius: var(--radius-md); border: 1px solid var(--border-color); background: var(--bg-section); color: var(--text-primary); }
+.field { display: flex; flex-direction: column; gap: var(--space-xxs); font-size: var(--text-body-sm); font-weight: 600; }
+.f-input { height: 42px; padding: 0 var(--space-md); border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-section); color: var(--text-primary); }
 </style>

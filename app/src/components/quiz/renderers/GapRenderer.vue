@@ -244,7 +244,7 @@ function slotClass(idx: number): string {
 
 .gap-fallback-stem {
   font-size: var(--text-h3);
-  color: var(--color-navy);
+  color: var(--text-link);
   line-height: var(--leading-snug);
   font-weight: var(--weight-bold);
 }
@@ -264,18 +264,18 @@ function slotClass(idx: number): string {
 .gap-slot {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xxs);
   min-width: 3.5rem;
   min-height: 2rem;
-  margin: 0 4px;
-  padding: 4px 10px;
+  margin: 0 var(--space-xxs);
+  padding: var(--space-xxs) var(--space-sm);
   vertical-align: baseline;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 2px dashed var(--border-color);
   background: var(--bg-section);
   cursor: pointer;
   font: inherit;
-  color: var(--color-navy);
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
 }
 
@@ -284,18 +284,18 @@ function slotClass(idx: number): string {
 }
 
 .gap-slot--focus {
-  border-color: var(--color-navy);
-  box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.2);
+  border-color: var(--focus-color);
+  box-shadow: var(--focus-ring);
 }
 
 .gap-slot--ok {
   border-color: var(--color-success);
-  background: rgba(39, 174, 96, 0.1);
+  background: var(--tint-success);
 }
 
 .gap-slot--bad {
   border-color: var(--color-error);
-  background: rgba(231, 76, 60, 0.08);
+  background: var(--tint-error);
 }
 
 .gap-slot__ph {
@@ -304,10 +304,10 @@ function slotClass(idx: number): string {
 }
 
 .gap-slot__clear {
-  font-size: 1.1rem;
+  font-size: var(--text-h4);
   line-height: 1;
   color: var(--text-muted);
-  padding-inline-start: 4px;
+  padding-inline-start: var(--space-xxs);
 }
 
 .gap-hint {
@@ -333,7 +333,7 @@ function slotClass(idx: number): string {
 }
 
 .gap-chip:hover:not(:disabled) {
-  border-color: var(--color-navy);
+  border-color: var(--color-selected);
 }
 
 .gap-chip:disabled {
@@ -341,13 +341,13 @@ function slotClass(idx: number): string {
 }
 
 .gap-chip--picked {
-  border-color: var(--color-navy);
-  background: rgba(30, 58, 95, 0.06);
+  border-color: var(--color-selected);
+  background: var(--tint-brand);
 }
 
 .gap-chip--correct {
   border-color: var(--color-success);
-  background: rgba(39, 174, 96, 0.12);
+  background: var(--tint-success);
 }
 
 .gap-chip--wrong {
@@ -356,21 +356,21 @@ function slotClass(idx: number): string {
 
 .explanation {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border-inline-start: 4px solid;
   margin-top: var(--space-sm);
 }
 
 .explanation--correct {
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
   border-color: var(--color-success);
-  color: var(--color-success);
+  color: var(--text-success);
 }
 
 .explanation--wrong {
-  background-color: rgba(243, 156, 18, 0.08);
+  background-color: var(--tint-warning);
   border-color: var(--color-warning);
-  color: var(--color-warning);
+  color: var(--text-warning);
 }
 
 .explanation-head {

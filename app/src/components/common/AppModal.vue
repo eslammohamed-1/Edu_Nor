@@ -34,10 +34,16 @@ onUnmounted(() => window.removeEventListener('keydown', onEsc));
   <Teleport to="body">
     <Transition name="modal-fade">
       <div v-if="show" class="modal-overlay" @click.self="closeOnOverlay && close()">
-        <div class="modal-container transition-all" :class="[`modal--${size}`]">
+        <div
+          class="modal-container transition-all"
+          :class="[`modal--${size}`]"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="title"
+        >
           <div class="modal-header">
             <h3 class="modal-title font-ar">{{ title }}</h3>
-            <button class="close-btn" @click="close">
+            <button class="close-btn" type="button" aria-label="إغلاق" @click="close">
               <AppIcon name="X" :size="20" />
             </button>
           </div>
@@ -62,7 +68,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEsc));
   left: 0;
   width: 100%;
   height: 100%;
-  background-color: rgba(30, 58, 95, 0.6);
+  background-color: var(--color-overlay);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -73,7 +79,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEsc));
 
 .modal-container {
   background-color: var(--bg-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-xl);
   width: 100%;
   max-height: 90vh;
@@ -96,16 +102,23 @@ onUnmounted(() => window.removeEventListener('keydown', onEsc));
 
 .modal-title {
   font-size: var(--text-h3);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .close-btn {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
   color: var(--text-secondary);
   transition: color var(--duration-fast);
 }
 
 .close-btn:hover {
-  color: var(--color-error);
+  color: var(--text-error);
 }
 
 .modal-content {
@@ -122,6 +135,10 @@ onUnmounted(() => window.removeEventListener('keydown', onEsc));
   gap: var(--space-md);
 }
 
+@media (max-width: 768px) {
+  .modal-header, .modal-content, .modal-footer { padding: var(--space-md); }
+}
+
 /* Animations */
 .modal-fade-enter-active,
 .modal-fade-leave-active {
@@ -134,7 +151,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEsc));
 }
 
 .modal-fade-enter-active .modal-container {
-  animation: slideUp 0.3s var(--ease-bounce);
+  animation: slideUp 0.3s var(--ease-smooth);
 }
 
 .modal-fade-leave-active .modal-container {

@@ -57,16 +57,16 @@ onMounted(async () => {
         <div class="icon-circle success-bg mx-auto mb-md">
           <AppIcon name="CheckCircle" :size="32" color="var(--color-success)" />
         </div>
-        <h1 class="mb-sm text-navy">تم تأكيد الحساب بنجاح!</h1>
+        <h1 class="mb-sm text-brand">تم تأكيد الحساب بنجاح!</h1>
         <p class="text-secondary mb-lg">شكراً لك، بريدك الإلكتروني الآن موثق.</p>
         <AppButton @click="router.push('/dashboard')">الذهاب للوحة التحكم</AppButton>
       </div>
 
       <div v-else class="state state--err font-ar">
         <div class="icon-circle err-bg mx-auto mb-md">
-          <AppIcon name="XCircle" :size="32" color="var(--color-danger)" />
+          <AppIcon name="XCircle" :size="32" color="var(--text-error)" />
         </div>
-        <h1 class="mb-sm text-navy">فشل التأكيد</h1>
+        <h1 class="mb-sm text-brand">فشل التأكيد</h1>
         <p class="text-secondary mb-lg">{{ error }}</p>
         <AppButton variant="secondary" @click="router.push('/dashboard')">العودة للرئيسية</AppButton>
       </div>
@@ -86,12 +86,12 @@ onMounted(async () => {
 .verify-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-2xl);
   max-width: 480px;
   width: 100%;
   text-align: center;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  box-shadow: var(--shadow-sm);
 }
 
 .state {
@@ -114,7 +114,7 @@ onMounted(async () => {
 }
 
 .err-bg {
-  background-color: color-mix(in srgb, var(--color-danger) 15%, transparent);
+  background-color: color-mix(in srgb, var(--text-error) 15%, transparent);
 }
 
 .spin {

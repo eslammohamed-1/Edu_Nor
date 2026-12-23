@@ -187,25 +187,24 @@ function exportAudit() {
 .admin-audit { display: flex; flex-direction: column; gap: var(--space-lg); }
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-md); }
 .page-header h2 { font-size: var(--text-h2); color: var(--text-primary); }
-.page-sub { color: var(--text-muted); font-size: 0.875rem; }
+.page-sub { color: var(--text-muted); font-size: var(--text-body-sm); }
 .header-actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
 
-.info-card { display: flex; align-items: flex-start; gap: 0.75rem; padding: var(--space-md) var(--space-lg); background: #e3f2fd; border-radius: var(--radius-lg); border: 1px solid #90caf9; font-size: 0.875rem; color: #1565c0; }
-[data-theme="dark"] .info-card { background: #0d2137; color: #90caf9; border-color: #1565c0; }
-.table-card { background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border-color); overflow: hidden; }
+.info-card { display: flex; align-items: flex-start; gap: var(--space-sm); padding: var(--space-md) var(--space-lg); background: var(--tint-info); border-radius: var(--radius-md); border: 1px solid #90caf9; font-size: var(--text-body-sm); color: var(--text-info); }
+.table-card { background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden; }
 
-.btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: none; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all var(--duration-fast); }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: var(--space-xs) 20px; border-radius: var(--radius-full); border: none; cursor: pointer; font-size: var(--text-body-sm); font-weight: 600; transition: all var(--duration-fast); }
 .btn-outline { background: none; border: 1.5px solid var(--border-color); color: var(--text-secondary); }
-.btn-outline:hover { border-color: var(--color-navy); color: var(--color-navy); }
-.btn-danger { background: var(--color-error); color: #fff; }
+.btn-outline:hover { border-color: var(--color-selected); color: var(--text-link); }
+.btn-danger { background: var(--color-error-strong); color: var(--color-on-action); }
 .btn-danger:hover { filter: brightness(1.1); }
 
-.time-cell { font-size: 0.75rem; color: var(--text-muted); }
-.actor-cell { display: flex; align-items: center; gap: 0.5rem; }
-.actor-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--gradient-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; flex-shrink: 0; }
-.action-tag { font-size: 0.8125rem; background: var(--bg-section); padding: 0.2rem 0.5rem; border-radius: var(--radius-sm); color: var(--text-secondary); }
-.target-cell { font-size: 0.8125rem; color: var(--text-primary); max-width: min(420px, 40vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
-.ip-cell { font-size: 0.75rem; color: var(--text-muted); }
-.ua-cell { font-size: 0.65rem; color: var(--text-muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
-.muted { color: var(--text-muted); font-size: 0.8125rem; }
+.time-cell { font-size: var(--text-caption); color: var(--text-muted); }
+.actor-cell { display: flex; align-items: center; gap: var(--space-xs); }
+.actor-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--gradient-brand); color: var(--color-on-action); display: flex; align-items: center; justify-content: center; font-size: var(--text-caption); font-weight: 700; flex-shrink: 0; }
+.action-tag { font-size: var(--text-caption); background: var(--bg-section); padding: var(--space-xxs) var(--space-xs); border-radius: var(--radius-sm); color: var(--text-secondary); }
+.target-cell { font-size: var(--text-caption); color: var(--text-primary); max-width: min(420px, 40vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+.ip-cell { font-size: var(--text-caption); color: var(--text-muted); }
+.ua-cell { font-size: var(--text-caption); color: var(--text-muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
+.muted { color: var(--text-muted); font-size: var(--text-caption); }
 </style>

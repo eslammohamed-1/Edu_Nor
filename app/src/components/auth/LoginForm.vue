@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import AppButton from '@/components/common/AppButton.vue';
 import AppInput from '@/components/common/AppInput.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import { useAuth } from '@/composables/useAuth';
+import { useAuthRedirect } from '@/composables/useAuthRedirect';
 import { useToast } from '@/composables/useToast';
 import { SUPER_ADMIN_EMAIL } from '@/config/superAdmin';
 import { useAdminSettingsStore } from '@/stores/admin/adminSettings';
@@ -20,6 +21,7 @@ const settingsStore = useAdminSettingsStore();
 
 const router = useRouter();
 const { login, user, isLoading, error, clearError, isSuperAdmin } = useAuth();
+const { redirectTarget, keepRedirect } = useAuthRedirect();
 const toast = useToast();
 
 const form = reactive({
@@ -34,6 +36,8 @@ const errors = reactive({
 });
 
 const showPassword = ref(false);
+
+const cameToStartQuiz = computed(() => /^\/(quiz|practice)\b/.test(redirectTarget.value ?? ''));
 
 function validate(): boolean {
   errors.email = '';
@@ -76,7 +80,7 @@ async function handleSubmit() {
     remember: form.remember
   });
   if (success === 'twofa') {
-    router.push('/two-factor');
+    router.push(keepRedirect('/two-factor'));
     return;
   }
   if (success) {
@@ -84,7 +88,10 @@ async function handleSubmit() {
     toast.success(
       isSuperAdmin.value ? 'مرحباً بك كمدير للنظام' : 'تم تسجيل الدخول بنجاح 👋'
     );
-    if (isSuperAdmin.value) {
+    if (redirectTarget.value) {
+      // الراوتر يمرّ على الإرشاد أولًا للحساب الجديد، ثم يكمل إلى نفس الصفحة
+      router.push(redirectTarget.value);
+    } else if (isSuperAdmin.value) {
       router.push('/admin');
     } else if (user.value?.role === 'student' && user.value?.onboardingCompleted === false) {
       router.push('/onboarding');
@@ -110,9 +117,13 @@ async function handleSubmit() {
 
 <template>
   <form class="login-form" @submit.prevent="handleSubmit" novalidate>
-    <h2 class="form-title text-navy mb-xs font-ar">تسجيل الدخول</h2>
+    <h2 class="form-title text-brand mb-xs font-ar">تسجيل الدخول</h2>
     <p class="form-subtitle text-secondary mb-xl font-ar">
-      أهلاً بعودتك! سجّل دخولك لمتابعة رحلتك التعليمية.
+      {{
+        cameToStartQuiz
+          ? 'سجّل دخولك أولاً لتبدأ الاختبار وتُحفظ نتيجتك، وسنعيدك إليه مباشرة.'
+          : 'أهلاً بعودتك! سجّل دخولك لمتابعة رحلتك التعليمية.'
+      }}
     </p>
 
     <div class="form-fields">
@@ -161,7 +172,7 @@ async function handleSubmit() {
 
     <p class="form-footer font-ar">
       ليس لديك حساب؟
-      <RouterLink to="/register" class="link-accent">أنشئ حساب جديد</RouterLink>
+      <RouterLink :to="keepRedirect('/register')" class="link-accent">أنشئ حساب جديد</RouterLink>
     </p>
 
     <p v-if="isDev" class="dev-hint font-ar">
@@ -208,7 +219,7 @@ async function handleSubmit() {
 }
 
 .toggle-password:hover {
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 
 .form-options {
@@ -227,16 +238,16 @@ async function handleSubmit() {
 }
 
 .remember-me input {
-  accent-color: var(--color-gold);
+  accent-color: var(--color-action);
 }
 
 .forgot-link {
-  color: var(--color-navy);
+  color: var(--text-link);
   font-weight: var(--weight-medium);
 }
 
 .forgot-link:hover {
-  color: var(--color-gold);
+  color: var(--text-link);
 }
 
 .form-footer {
@@ -247,13 +258,13 @@ async function handleSubmit() {
 }
 
 .link-accent {
-  color: var(--color-gold);
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
   margin-inline-start: var(--space-xxs);
 }
 
 .link-accent:hover {
-  color: var(--color-gold-dark);
+  color: var(--text-link);
 }
 
 .mb-xs { margin-bottom: var(--space-xs); }
@@ -266,15 +277,17 @@ async function handleSubmit() {
   line-height: 1.5;
   padding: var(--space-sm);
   background: var(--bg-section);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 1px dashed var(--border-color);
 }
 
 .dev-code {
-  font-size: 0.85em;
-  padding: 1px 4px;
+  font-size: var(--text-caption);
+  padding: 1px var(--space-xxs);
   background: var(--bg-page);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   word-break: break-all;
 }
+
+.forgot-link { display: inline-flex; align-items: center; min-height: 32px; }
 </style>

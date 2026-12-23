@@ -32,12 +32,12 @@ const dashLoading = ref(true);
 const overview = ref<AdminAnalyticsOverview | null>(null);
 
 const quickActions = [
-  { label: 'بنك الأسئلة', icon: 'Database', color: '#1E3A5F', to: '/admin/question-bank' },
-  { label: 'الصفوف المفعّلة', icon: 'Layers', color: '#F4A825', to: '/admin/settings?tab=grades' },
-  { label: 'الاشتراكات والأكواد', icon: 'CreditCard', color: '#E17055', to: '/admin/subscriptions' },
-  { label: 'إدارة المستخدمين', icon: 'Users', color: '#2EC4B6', to: '/admin/users' },
-  { label: 'الإحصائيات التفصيلية', icon: 'BarChart3', color: '#27AE60', to: '/admin/analytics' },
-  { label: 'الأمان والجلسات', icon: 'ShieldCheck', color: '#6C5CE7', to: '/admin/security' }
+  { label: 'بنك الأسئلة', icon: 'Database', color: 'var(--text-link)', to: '/admin/question-bank' },
+  { label: 'الصفوف المفعّلة', icon: 'Layers', color: 'var(--text-highlight)', to: '/admin/settings?tab=grades' },
+  { label: 'الاشتراكات والأكواد', icon: 'CreditCard', color: 'var(--text-highlight)', to: '/admin/subscriptions' },
+  { label: 'إدارة المستخدمين', icon: 'Users', color: 'var(--text-link)', to: '/admin/users' },
+  { label: 'الإحصائيات التفصيلية', icon: 'BarChart3', color: 'var(--text-success)', to: '/admin/analytics' },
+  { label: 'الأمان والجلسات', icon: 'ShieldCheck', color: 'var(--text-link)', to: '/admin/security' }
 ];
 
 onMounted(async () => {
@@ -57,7 +57,7 @@ const statsPrimary = computed(() => {
       title: 'إجمالي المستخدمين',
       value: t ? t.users : usersStore.totalUsers,
       icon: 'Users',
-      color: '#1E3A5F',
+      color: 'var(--text-link)',
       delta: t ? `${t.activeUsers} نشط` : `${usersStore.activeUsers} نشط`,
       trend: 'up' as const
     },
@@ -65,7 +65,7 @@ const statsPrimary = computed(() => {
       title: 'أسئلة بنك الأسئلة',
       value: t ? t.questionsPublished : 0,
       icon: 'Database',
-      color: '#F4A825',
+      color: 'var(--text-highlight)',
       delta: t ? `${t.questionsTotal} إجمالي (${t.questionsDraft} مسودة)` : 'يتطلب اتصال الخادم',
       trend: 'up' as const
     },
@@ -73,7 +73,7 @@ const statsPrimary = computed(() => {
       title: 'المحاولات المكتملة',
       value: t ? t.attemptsCompleted : 0,
       icon: 'ListChecks',
-      color: '#2EC4B6',
+      color: 'var(--text-link)',
       delta: t ? `من أصل ${t.attemptsTotal} محاولة` : 'يتطلب اتصال الخادم',
       trend: 'up' as const
     },
@@ -81,7 +81,7 @@ const statsPrimary = computed(() => {
       title: 'متوسط الدرجات',
       value: t && t.attemptsCompleted > 0 ? `${t.avgScorePct}%` : '—',
       icon: 'Percent',
-      color: '#27AE60',
+      color: 'var(--text-success)',
       delta: t && t.attemptsCompleted > 0 ? `نسبة النجاح ${t.passRatePct}%` : 'لا توجد محاولات مكتملة',
       trend: 'neutral' as const
     }
@@ -95,7 +95,7 @@ const statsSecondary = computed(() => {
       title: 'المواد الدراسية',
       value: t ? t.subjects : contentStore.subjects.length,
       icon: 'BookOpen',
-      color: '#6C5CE7',
+      color: 'var(--text-link)',
       delta: t ? `${t.publishedCourses} كورس منشور` : 'في الكتالوج',
       trend: 'neutral' as const
     },
@@ -103,7 +103,7 @@ const statsSecondary = computed(() => {
       title: 'الدروس',
       value: t ? t.lessons : contentStore.lessons.length,
       icon: 'PlayCircle',
-      color: '#E17055',
+      color: 'var(--text-highlight)',
       delta: 'في الكتالوج',
       trend: 'neutral' as const
     },
@@ -111,7 +111,7 @@ const statsSecondary = computed(() => {
       title: 'الاختبارات الرسمية',
       value: t ? t.publishedQuizzes : quizzesStore.publishedQuizzes.length,
       icon: 'ClipboardList',
-      color: '#F4A825',
+      color: 'var(--text-highlight)',
       delta: t ? `من أصل ${t.quizzes}` : `${quizzesStore.totalQuizzes} إجمالي`,
       trend: 'neutral' as const
     },
@@ -119,7 +119,7 @@ const statsSecondary = computed(() => {
       title: 'الجلسات النشطة',
       value: t ? t.activeSessions : sessionsStore.activeCount,
       icon: 'MonitorSmartphone',
-      color: '#0984E3',
+      color: 'var(--text-link)',
       delta: t ? 'جلسات حيّة من الخادم' : 'من الذاكرة المحلية',
       trend: 'neutral' as const
     }
@@ -216,7 +216,7 @@ const failedLogins = computed(() => {
         v-for="action in quickActions"
         :key="action.label"
         class="quick-action font-ar"
-        :style="`--action-color: ${action.color}`"
+        
         @click="router.push(action.to)"
       >
         <span class="qa-icon">
@@ -231,14 +231,14 @@ const failedLogins = computed(() => {
         title="تسجيلات المستخدمين (آخر 30 يوماً)"
         type="line"
         :values="signupSeries"
-        color="var(--color-navy)"
+        color="var(--text-link)"
         unit-label="مستخدمون جدد"
       />
       <KpiChart
         title="محاولات الاختبار والتدريب (آخر 30 يوماً)"
         type="bar"
         :values="attemptsSeries"
-        color="var(--color-gold)"
+        color="var(--text-link)"
         unit-label="محاولة"
       />
     </div>
@@ -332,11 +332,11 @@ const failedLogins = computed(() => {
 }
 .dash-date {
   color: var(--text-muted);
-  font-size: 0.875rem;
-  margin-top: 4px;
+  font-size: var(--text-body-sm);
+  margin-top: var(--space-xxs);
 }
 .dash-note {
-  font-size: 0.8125rem;
+  font-size: var(--text-caption);
   color: var(--text-muted);
   line-height: 1.55;
   padding: 0 var(--space-xs);
@@ -347,16 +347,12 @@ const failedLogins = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0.4rem 1rem;
-  background: #e8eaf6;
-  color: #283593;
+  padding: 6px var(--space-md);
+  background: var(--tint-brand);
+  color: var(--text-brand);
   border-radius: var(--radius-full);
-  font-size: 0.8125rem;
+  font-size: var(--text-caption);
   font-weight: 700;
-}
-[data-theme='dark'] .admin-pill {
-  background: #1a237e;
-  color: #9fa8da;
 }
 
 .stats-grid {
@@ -383,20 +379,20 @@ const failedLogins = computed(() => {
 .quick-action {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 1.25rem;
-  border: 1.5px solid var(--action-color, var(--border-color));
+  gap: var(--space-xs);
+  padding: var(--space-xs) 20px;
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-full);
   background: none;
-  color: var(--action-color, var(--text-primary));
-  font-size: 0.875rem;
+  color: var(--text-primary);
+  font-size: var(--text-body-sm);
   font-weight: 600;
   cursor: pointer;
   transition: all var(--duration-fast);
 }
 .quick-action:hover {
-  background: var(--action-color, var(--color-navy));
-  color: #fff;
+  background: var(--tint-brand);
+  border-color: var(--text-link);
 }
 .qa-icon {
   display: flex;
@@ -427,7 +423,7 @@ const failedLogins = computed(() => {
 
 .dash-card {
   background: var(--bg-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   overflow: hidden;
 }
@@ -435,7 +431,7 @@ const failedLogins = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-xs);
   padding: var(--space-lg);
   border-bottom: 1px solid var(--border-color);
 }
@@ -444,11 +440,11 @@ const failedLogins = computed(() => {
   color: var(--text-primary);
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 6px;
 }
 .view-all {
-  font-size: 0.8125rem;
-  color: var(--color-navy);
+  font-size: var(--text-caption);
+  color: var(--text-link);
   text-decoration: none;
 }
 .view-all:hover {
@@ -461,8 +457,8 @@ const failedLogins = computed(() => {
 .user-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem var(--space-lg);
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-lg);
   border-bottom: 1px solid var(--border-color);
 }
 .user-row:last-child {
@@ -472,12 +468,12 @@ const failedLogins = computed(() => {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--gradient-primary);
+  background: var(--gradient-brand);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -486,16 +482,16 @@ const failedLogins = computed(() => {
   min-width: 0;
 }
 .u-name {
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   font-weight: 600;
   color: var(--text-primary);
 }
 .u-email {
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 .u-grade {
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -508,7 +504,7 @@ const failedLogins = computed(() => {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  padding: 0.75rem var(--space-lg);
+  padding: var(--space-sm) var(--space-lg);
   border-bottom: 1px solid var(--border-color);
 }
 .quiz-row:last-child {
@@ -516,18 +512,18 @@ const failedLogins = computed(() => {
 }
 .quiz-title {
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   color: var(--text-primary);
 }
 .quiz-meta {
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
   color: var(--text-muted);
   margin-top: 2px;
 }
 .quiz-edit {
-  font-size: 0.8125rem;
+  font-size: var(--text-caption);
   font-weight: 600;
-  color: var(--color-navy);
+  color: var(--text-brand);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -545,10 +541,10 @@ const failedLogins = computed(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: 0.8125rem;
+  gap: var(--space-xs);
+  font-size: var(--text-caption);
   color: var(--text-secondary);
-  padding: 0.35rem 0;
+  padding: 6px 0;
 }
 .fail-dot {
   width: 8px;
@@ -562,12 +558,16 @@ const failedLogins = computed(() => {
   font-weight: 600;
 }
 .fail-time {
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 .sec-ok {
   padding: var(--space-lg);
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
 }
+
+.quiz-edit { display: inline-flex; align-items: center; min-height: 32px; }
+
+.view-all { min-height: 32px; display: inline-flex; align-items: center; }
 </style>

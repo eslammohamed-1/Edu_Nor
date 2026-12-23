@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useCurriculumStore } from '@/stores/curriculum';
 import { useQuizStore } from '@/stores/quiz';
 import { useAuth } from '@/composables/useAuth';
+import { useAuthRedirect } from '@/composables/useAuthRedirect';
 import { useToast } from '@/composables/useToast';
 import { getApiBase } from '@/services/http/client';
 import {
@@ -22,6 +23,7 @@ const curriculumStore = useCurriculumStore();
 const quizStore = useQuizStore();
 const { user, isAuthenticated } = useAuth();
 const toast = useToast();
+const { loginThenReturn } = useAuthRedirect();
 
 const selectedSubjectId = ref<string>('');
 const selectedChapterId = ref<string>('');
@@ -35,43 +37,21 @@ const errorMsg = ref('');
 const paywallBlocked = ref(false);
 const subSummary = ref<MySubscriptionSummary | null>(null);
 
-const availableSubjects = computed(() => {
-  if (user.value?.role === 'student' && user.value.stage && user.value.grade) {
-    const mine = curriculumStore.subjectsForUser(user.value);
-    if (mine.length > 0) return mine;
-  }
-  const seen = new Set<string>();
-  const out = [];
-  for (const st of curriculumStore.stages) {
-    for (const gr of st.grades) {
-      for (const tm of gr.terms) {
-        for (const s of tm.subjects) {
-          if (!seen.has(s.id)) {
-            seen.add(s.id);
-            out.push(s);
-          }
-        }
-      }
-    }
-  }
-  return out;
-});
+const availableSubjects = computed(() => curriculumStore.practiceSubjects(user.value ?? null));
 
 const selectedSubject = computed(() =>
   availableSubjects.value.find((s) => s.id === selectedSubjectId.value)
 );
 
 const availableUnits = computed(() => {
-  if (!selectedSubject.value) return [];
   const map = new Map<string, { id: string; title: string }>();
-  for (const l of selectedSubject.value.lessons) {
-    const cid = l.chapterId ?? l.unitTitle ?? '';
-    if (!cid) continue;
-    if (!map.has(cid)) {
-      map.set(cid, { id: l.chapterId ?? '', title: l.unitTitle || 'وحدة عامة' });
+  for (const u of selectedSubject.value?.units ?? []) map.set(u.id, { id: u.id, title: u.title });
+  for (const l of selectedSubject.value?.lessons ?? []) {
+    if (l.chapterId && !map.has(l.chapterId)) {
+      map.set(l.chapterId, { id: l.chapterId, title: l.unitTitle || 'وحدة عامة' });
     }
   }
-  return [...map.values()].filter((u) => Boolean(u.id));
+  return [...map.values()];
 });
 
 const availableLessons = computed(() => {
@@ -154,6 +134,7 @@ async function handleStart() {
       errorMsg.value = res.error ?? 'لا توجد أسئلة مطابقة للفلتر المحدد';
       paywallBlocked.value = Boolean(res.paywallCode);
       toast.error(errorMsg.value);
+      if (quizStore.needsLogin) await loginThenReturn();
     }
   } finally {
     starting.value = false;
@@ -165,10 +146,10 @@ async function handleStart() {
   <div class="builder-page container">
     <header class="builder-head">
       <div class="head-icon">
-        <AppIcon name="SlidersHorizontal" :size="32" color="var(--color-gold)" />
+        <AppIcon name="SlidersHorizontal" :size="32" color="var(--text-link)" />
       </div>
       <div>
-        <h1 class="font-ar text-navy">كوّن اختبارك المخصص</h1>
+        <h1 class="font-ar text-brand">كوّن اختبارك المخصص</h1>
         <p class="font-ar text-secondary">
           اختر المادة والوحدة والصعوبة وابدأ التدريب بشرح فوري أو امتحاناً بوقت حقيقي.
         </p>
@@ -203,7 +184,7 @@ async function handleStart() {
 
     <div v-if="paywallBlocked" class="paywall-card font-ar">
       <div class="paywall-card-info">
-        <AppIcon name="Lock" :size="24" color="var(--color-gold)" />
+        <AppIcon name="Lock" :size="24" color="var(--text-link)" />
         <div>
           <strong>محتوى مخصّص للمشتركين</strong>
           <p>{{ errorMsg }}</p>
@@ -212,7 +193,13 @@ async function handleStart() {
       <AppButton @click="router.push('/pricing')">اشترك الآن أو فعّل كود</AppButton>
     </div>
 
-    <form class="builder-card" @submit.prevent="handleStart">
+    <div v-if="!curriculumStore.isLoading && !availableSubjects.length" class="builder-card builder-empty">
+      <AppIcon name="BookOpen" :size="48" color="var(--text-muted)" />
+      <h2 class="font-ar text-brand">لا توجد أسئلة للتدريب بعد</h2>
+      <p class="font-ar text-secondary">ستظهر المواد هنا فور إضافة أسئلتها.</p>
+    </div>
+
+    <form v-else class="builder-card" @submit.prevent="handleStart">
       <div class="field-grid">
         <div class="field">
           <label class="field-label font-ar" for="pb-subject">المادة الدراسية</label>
@@ -319,9 +306,10 @@ async function handleStart() {
             type="button"
             class="mode-card"
             :class="{ 'mode-card--active': mode === 'practice' }"
+            :aria-pressed="mode === 'practice'"
             @click="mode = 'practice'"
           >
-            <AppIcon name="Lightbulb" :size="24" color="var(--color-teal)" />
+            <AppIcon name="Lightbulb" :size="24" color="var(--text-link)" />
             <div>
               <strong class="font-ar">تدريب بشرح فوري</strong>
               <p class="font-ar text-secondary">بدون وقت • تحقق فوري وشرح بعد كل سؤال</p>
@@ -331,9 +319,10 @@ async function handleStart() {
             type="button"
             class="mode-card"
             :class="{ 'mode-card--active': mode === 'exam' }"
+            :aria-pressed="mode === 'exam'"
             @click="mode = 'exam'"
           >
-            <AppIcon name="Timer" :size="24" color="var(--color-gold)" />
+            <AppIcon name="Timer" :size="24" color="var(--text-link)" />
             <div>
               <strong class="font-ar">امتحان بوقت</strong>
               <p class="font-ar text-secondary">
@@ -349,7 +338,7 @@ async function handleStart() {
       <div class="builder-submit">
         <AppButton type="submit" size="lg" :loading="starting" block>
           <AppIcon name="Play" :size="18" />
-          <span style="margin-inline-start: 6px">
+          <span>
             {{ mode === 'practice' ? 'ابدأ التدريب الآن' : 'ابدأ الامتحان الآن' }}
           </span>
         </AppButton>
@@ -360,7 +349,7 @@ async function handleStart() {
 
 <style scoped>
 .builder-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 820px;
   margin: 0 auto;
 }
@@ -373,10 +362,11 @@ async function handleStart() {
 }
 
 .head-icon {
-  width: 60px;
-  height: 60px;
-  border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--color-gold) 14%, transparent);
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  background: var(--tint-brand);
+  color: var(--text-link);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -385,18 +375,17 @@ async function handleStart() {
 
 .builder-head h1 {
   font-size: var(--text-h1);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-xxs);
 }
 
 .builder-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xl);
+  gap: var(--space-lg);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  padding: var(--space-2xl);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
 }
 
 .field-grid {
@@ -418,13 +407,8 @@ async function handleStart() {
 }
 
 .field-select {
-  height: 44px;
-  padding: 0 var(--space-md);
-  border-radius: var(--radius-md);
-  border: 1.5px solid var(--border-color);
-  background: var(--bg-page);
-  color: var(--text-primary);
-  font-size: var(--text-body-sm);
+  width: 100%;
+  min-width: 0;
 }
 
 .chip-group {
@@ -434,9 +418,10 @@ async function handleStart() {
 }
 
 .chip {
-  padding: var(--space-xs) var(--space-lg);
+  min-height: 40px;
+  padding-inline: var(--space-lg);
   border-radius: var(--radius-full);
-  border: 1.5px solid var(--border-color);
+  border: 1px solid var(--border-color);
   background: var(--bg-page);
   color: var(--text-secondary);
   font-size: var(--text-body-sm);
@@ -446,9 +431,9 @@ async function handleStart() {
 }
 
 .chip--active {
-  background: var(--color-navy);
-  border-color: var(--color-navy);
-  color: #fff;
+  background: var(--color-selected);
+  border-color: var(--color-selected);
+  color: var(--color-on-selected);
 }
 
 .mode-grid {
@@ -463,7 +448,7 @@ async function handleStart() {
   gap: var(--space-md);
   text-align: start;
   padding: var(--space-lg);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 1.5px solid var(--border-color);
   background: var(--bg-page);
   cursor: pointer;
@@ -472,20 +457,20 @@ async function handleStart() {
 
 .mode-card p {
   font-size: var(--text-caption);
-  margin-top: 4px;
+  margin-top: var(--space-xxs);
 }
 
 .mode-card--active {
-  border-color: var(--color-gold);
-  background: color-mix(in srgb, var(--color-gold) 10%, var(--bg-card));
+  border-color: var(--color-selected-border);
+  background: var(--tint-selected);
   box-shadow: var(--shadow-sm);
 }
 
 .error-banner {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-error) 12%, transparent);
-  color: var(--color-error);
+  color: var(--text-error);
   font-size: var(--text-body-sm);
   text-align: center;
 }
@@ -498,7 +483,7 @@ async function handleStart() {
   gap: var(--space-md);
   padding: var(--space-md) var(--space-lg);
   margin-bottom: var(--space-lg);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   font-size: var(--text-body-sm);
@@ -517,7 +502,7 @@ async function handleStart() {
   align-items: center;
   gap: 6px;
   font-weight: var(--weight-semibold);
-  color: var(--color-gold);
+  color: var(--text-link);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -534,9 +519,9 @@ async function handleStart() {
   gap: var(--space-md);
   padding: var(--space-lg);
   margin-bottom: var(--space-lg);
-  border-radius: var(--radius-lg);
-  border: 1.5px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
-  background: color-mix(in srgb, var(--color-gold) 10%, var(--bg-card));
+  border-radius: var(--radius-md);
+  border: 1.5px solid color-mix(in srgb, var(--color-selected-border) 45%, transparent);
+  background: color-mix(in srgb, var(--color-action) 10%, var(--bg-card));
 }
 
 .paywall-card-info {
@@ -550,12 +535,25 @@ async function handleStart() {
 .paywall-card-info strong {
   display: block;
   margin-bottom: 2px;
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .paywall-card-info p {
   font-size: var(--text-body-sm);
   color: var(--text-secondary);
   margin: 0;
+}
+
+.upgrade-link { min-height: 32px; }
+
+@media (max-width: 602px) {
+  .builder-card { padding: var(--space-md); }
+  .field-grid,
+  .mode-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.builder-empty {
+  align-items: center;
+  text-align: center;
+  padding-block: var(--space-3xl);
 }
 </style>

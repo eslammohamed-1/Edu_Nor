@@ -31,11 +31,11 @@ onMounted(async () => {
 <template>
   <div v-if="!hide && !loading && next" class="next-lesson-widget animate-fade-in">
     <div class="next-lesson-widget__icon">
-      <AppIcon name="Sparkles" :size="24" color="var(--color-gold)" />
+      <AppIcon name="Sparkles" :size="24" color="var(--text-link)" />
     </div>
     <div class="next-lesson-widget__body">
       <p class="next-lesson-widget__label font-ar">الدرس المقترح</p>
-      <p class="next-lesson-widget__title font-ar text-navy">{{ next.title }}</p>
+      <p class="next-lesson-widget__title font-ar text-brand">{{ next.title }}</p>
       <p class="next-lesson-widget__meta font-ar text-secondary">
         {{ next.subjectName }} • {{ next.duration }} د
       </p>
@@ -58,11 +58,11 @@ onMounted(async () => {
   padding: var(--space-lg);
   background: linear-gradient(
     125deg,
-    rgba(30, 58, 95, 0.06),
-    rgba(244, 168, 37, 0.1)
+    var(--tint-brand),
+    var(--tint-brand)
   );
-  border: 1px solid rgba(244, 168, 37, 0.35);
-  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--color-selected-border) 35%, transparent);
+  border-radius: var(--radius-md);
   margin-bottom: var(--space-xl);
 }
 
@@ -79,11 +79,11 @@ onMounted(async () => {
   margin: 0;
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
-  color: var(--color-gold);
+  color: var(--text-link);
 }
 
 .next-lesson-widget__title {
-  margin: 4px 0 2px;
+  margin: var(--space-xxs) 0 2px;
   font-size: var(--text-body-lg);
   font-weight: var(--weight-bold);
   line-height: var(--leading-snug);
@@ -103,11 +103,13 @@ onMounted(async () => {
 
 .plan-link {
   font-size: var(--text-body-sm);
-  color: var(--color-navy);
+  color: var(--text-link);
   text-decoration: none;
 }
 
 .plan-link:hover {
   text-decoration: underline;
 }
+
+.plan-link { min-height: 32px; display: inline-flex; align-items: center; }
 </style>

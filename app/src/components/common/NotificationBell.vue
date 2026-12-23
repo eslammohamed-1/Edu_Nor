@@ -132,11 +132,11 @@ async function markAll() {
 
 .bell-btn:hover {
   background: var(--bg-section);
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 
 [data-theme='dark'] .bell-btn:hover {
-  color: var(--color-gold);
+  color: var(--text-link);
 }
 
 .badge-count {
@@ -145,11 +145,11 @@ async function markAll() {
   inset-inline-end: -4px;
   min-width: 18px;
   height: 18px;
-  padding: 0 4px;
+  padding: 0 var(--space-xxs);
   border-radius: var(--radius-full);
-  background: var(--color-error);
+  background: var(--color-error-strong);
   color: white;
-  font-size: 10px;
+  font-size: var(--text-caption);
   font-weight: var(--weight-bold);
   display: flex;
   align-items: center;
@@ -170,7 +170,7 @@ async function markAll() {
   max-height: 400px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   z-index: var(--z-dropdown);
   display: flex;
   flex-direction: column;
@@ -188,7 +188,7 @@ async function markAll() {
 .linkish {
   background: none;
   border: none;
-  color: var(--color-teal);
+  color: var(--text-link);
   font-size: var(--text-body-sm);
   cursor: pointer;
   padding: 0;
@@ -211,7 +211,7 @@ async function markAll() {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--space-xxs);
   width: 100%;
   text-align: start;
   padding: var(--space-sm) var(--space-md);
@@ -227,7 +227,7 @@ async function markAll() {
 }
 
 .notif-row--unread {
-  background: rgba(46, 196, 182, 0.06);
+  background: var(--tint-brand);
 }
 
 .notif-title {

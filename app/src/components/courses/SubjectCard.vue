@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { RouteLocationRaw } from 'vue-router';
 import AppIcon from '@/components/common/AppIcon.vue';
 import type { SubjectInfo } from '@/types/course';
 
@@ -7,6 +8,9 @@ interface Props {
   subject: SubjectInfo;
   questionCount?: number;
   masteryPct?: number | null;
+  /** يظهر عند عرض مواد أكثر من صف معاً */
+  gradeName?: string;
+  to?: RouteLocationRaw;
 }
 
 const props = defineProps<Props>();
@@ -17,16 +21,19 @@ const resolvedQuestionCount = computed(
 </script>
 
 <template>
-  <RouterLink :to="`/subjects/${subject.id}`" class="subject-card transition-all">
+  <RouterLink :to="to ?? `/subjects/${subject.id}`" class="subject-card transition-all">
     <div class="card-top">
-      <div class="icon-wrap" :style="{ backgroundColor: subject.color + '15' }">
-        <AppIcon :name="subject.icon" :size="36" :color="subject.color" />
+      <div class="icon-wrap subject-tile" :style="{ '--subject-color': subject.color }">
+        <AppIcon :name="subject.icon" :size="36" />
       </div>
       <span v-if="masteryPct != null" class="mastery-pill font-ar">
         إتقان {{ masteryPct }}%
       </span>
     </div>
-    <h3 class="subject-name font-ar text-navy">{{ subject.name }}</h3>
+    <div class="subject-heading">
+      <h3 class="subject-name font-ar text-brand">{{ subject.name }}</h3>
+      <p v-if="gradeName" class="subject-grade font-ar">{{ gradeName }}</p>
+    </div>
     <div v-if="masteryPct != null" class="mastery-bar" aria-hidden="true">
       <div class="mastery-bar__fill" :style="{ width: `${Math.min(100, Math.max(0, masteryPct))}%` }" />
     </div>
@@ -35,7 +42,7 @@ const resolvedQuestionCount = computed(
         <AppIcon name="HelpCircle" :size="14" />
         {{ resolvedQuestionCount }} سؤال
       </span>
-      <span class="stat">
+      <span v-if="subject.lessons.length" class="stat">
         <AppIcon name="BookOpen" :size="14" />
         {{ subject.lessons.length }} درس
       </span>
@@ -49,9 +56,8 @@ const resolvedQuestionCount = computed(
   flex-direction: column;
   gap: var(--space-sm);
   background-color: var(--bg-card);
-  border-radius: var(--radius-xl);
-  padding: var(--space-xl);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
   border: 1px solid var(--border-color);
   cursor: pointer;
   text-decoration: none;
@@ -59,9 +65,8 @@ const resolvedQuestionCount = computed(
 }
 
 .subject-card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-lg);
-  border-color: var(--color-gold);
+  box-shadow: var(--shadow-sm);
+  border-color: var(--color-selected-border);
 }
 
 .card-top {
@@ -71,23 +76,28 @@ const resolvedQuestionCount = computed(
   gap: var(--space-sm);
 }
 
+.subject-grade {
+  margin-top: var(--space-xxs);
+  font-size: var(--text-body-sm);
+  color: var(--text-secondary);
+}
+
 .icon-wrap {
-  width: 72px;
-  height: 72px;
-  border-radius: var(--radius-xl);
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: var(--space-xs);
 }
 
 .mastery-pill {
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
-  padding: 4px 10px;
+  padding: var(--space-xxs) var(--space-sm);
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-teal) 15%, transparent);
-  color: var(--color-teal);
+  background: var(--tint-success);
+  color: var(--text-success);
 }
 
 .mastery-bar {
@@ -100,7 +110,7 @@ const resolvedQuestionCount = computed(
 
 .mastery-bar__fill {
   height: 100%;
-  background: var(--color-teal);
+  background: var(--color-success);
   transition: width 0.35s var(--ease-smooth);
 }
 
@@ -126,7 +136,26 @@ const resolvedQuestionCount = computed(
 }
 
 .stat--q {
-  color: var(--color-navy);
+  color: var(--text-brand);
   font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 602px) {
+  .subject-card {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    column-gap: var(--space-sm);
+    row-gap: var(--space-xxs);
+    align-items: center;
+    padding: var(--space-sm) var(--space-md);
+  }
+  .card-top { display: contents; }
+  .icon-wrap { grid-column: 1; grid-row: 1 / span 2; width: 48px; height: 48px; }
+  .icon-wrap :deep(.app-icon) { width: 24px; height: 24px; }
+  .subject-heading { grid-column: 2; grid-row: 1; }
+  .subject-name { font-size: var(--text-body); }
+  .mastery-pill { grid-column: 3; grid-row: 1; }
+  .subject-stats { grid-column: 2 / -1; grid-row: 2; justify-content: flex-start; border: 0; padding: 0; }
+  .mastery-bar { grid-column: 1 / -1; grid-row: 3; }
 }
 </style>

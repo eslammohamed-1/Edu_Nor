@@ -1,67 +1,125 @@
 /* ============================================
    EduNor Design System — CSS Variables
-   Source: skill/edunor_brand_guide.md
+   الهوية: أزرق للفعل، وأصفر للتمييز فقط. غيّر الألوان من هذا الملف وحده.
    ============================================ */
 
 :root {
-  /* ---- Primary Colors ---- */
-  --color-navy: #1E3A5F;
-  --color-navy-light: #2A5298;
-  --color-navy-dark: #162D4A;
-  --color-gold: #F4A825;
-  --color-gold-light: #F7C948;
-  --color-gold-dark: #E09620;
-  --color-gold-darker: #D08A1A;
+  /* الأزرق: لون الفعل والهوية */
+  --blue-50: #F2F6FF;
+  --blue-100: #E6EEFF;
+  --blue-200: #BFD3FF;
+  --blue-300: #8FB2FB;
+  --blue-400: #6E9BF5;
+  --blue-500: #3A6FE0;
+  --blue-600: #2457C5;
+  --blue-700: #173C8F;
+  --blue-800: #0D2459;
+  /* الأصفر: للتمييز فقط (السلسلة، الشارات، النجوم) */
+  --yellow-100: #FFF7E5;
+  --yellow-400: #FFC239;
+  --yellow-500: #F5AA00;
+  --yellow-700: #8F6300;
+  --green-100: #EBF4DC;
+  --green-500: #A3E835;
+  --green-600: #78B517;
+  --green-700: #518203;
+  --green-800: #467102;
+  --red-100: #FFEBEA;
+  --red-200: #FF938D;
+  --red-400: #FF3B30;
+  --red-500: #DD281E;
+  --red-600: #BB180F;
 
-  /* ---- Accent ---- */
-  --color-teal: #2EC4B6;
-  --color-teal-light: #3DD6C8;
+  /* ---- أدوار الألوان ---- */
+  --color-action: var(--brand-primary, var(--blue-600));
+  --color-action-hover: color-mix(in srgb, var(--color-action) 85%, black);
+  --color-on-action: var(--brand-on-primary, #FFFFFF);
+  /* الزر الثاني: محدد بإطار ويمتلئ عند المرور */
+  --color-action-secondary: #333333;
+  --color-on-action-secondary: #FFFFFF;
+  --color-selected: var(--color-action);
+  --color-on-selected: var(--color-on-action);
+  --color-selected-border: var(--color-action);
+  --tint-selected: var(--blue-50);
+  --focus-color: var(--color-action);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--blue-400) 45%, transparent);
 
-  /* ---- Semantic Colors ---- */
-  --color-success: #27AE60;
-  --color-error: #E74C3C;
-  --color-warning: #F39C12;
-  --color-info: #3498DB;
+  --color-highlight: var(--brand-highlight, var(--yellow-500));
+  --color-on-highlight: var(--blue-800);
+
+  --surface-brand: var(--blue-800);
+  --on-surface-brand: #FFFFFF;
+  --on-surface-brand-muted: #B9C6E4;
+  --on-surface-brand-accent: var(--yellow-400);
+
+  --text-primary: #333333;
+  --text-secondary: #5C5C5C;
+  --text-muted: #666666;
+  --text-brand: var(--blue-800);        /* العناوين */
+  --text-link: var(--color-action);     /* الروابط والتبويب النشط وأيقونات الهوية */
+  --text-highlight: var(--yellow-700);
+  --text-success: var(--green-800);
+  --text-error: var(--red-600);
+  --text-warning: var(--yellow-700);
+  --text-info: var(--blue-600);
+  --text-inverse: #FFFFFF;
+
+  /* -strong: تعبئة خلف نص أبيض */
+  --color-success: var(--green-600);
+  --color-success-strong: var(--green-700);
+  --color-error: var(--red-400);
+  --color-error-strong: var(--red-500);
+  --color-warning: var(--yellow-500);
+  --color-info: var(--blue-600);
+
+  --tint-brand: var(--blue-100);
+  --tint-highlight: var(--yellow-100);
+  --tint-success: var(--green-100);
+  --tint-error: var(--red-100);
+  --tint-warning: var(--yellow-100);
+  --tint-info: var(--blue-100);
 
   /* ---- Neutral ---- */
   --color-white: #FFFFFF;
   --color-black: #000000;
   --color-gray-900: #1A1A1A;
   --color-gray-800: #333333;
-  --color-gray-700: #4A4A4A;
+  --color-gray-700: #4D4D4D;
   --color-gray-600: #666666;
-  --color-gray-500: #888888;
+  --color-gray-500: #999999;
   --color-gray-400: #999999;
   --color-gray-300: #CCCCCC;
-  --color-gray-200: #E0E0E0;
-  --color-gray-100: #F0F0F0;
-  --color-gray-50: #F5F5F5;
+  --color-gray-200: #E6E6E6;
+  --color-gray-100: #F3F3F3;
+  --color-gray-50: #FBFBFB;
 
-  /* ---- Theme (Light Mode - Default) ---- */
-  --bg-page: var(--color-white);
-  --bg-card: var(--color-white);
-  --bg-section: var(--color-gray-50);
-  --bg-input: var(--color-white);
-  --text-primary: var(--color-gray-800);
-  --text-secondary: var(--color-gray-600);
-  --text-muted: var(--color-gray-400);
-  --text-inverse: var(--color-white);
-  --border-color: var(--color-gray-200);
-  --border-focus: var(--color-gold);
+  /* ---- Surfaces ---- */
+  --bg-page: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-section: #F3F3F3;
+  --bg-input: #FFFFFF;
+  --border-color: #E6E6E6;
+  --border-focus: var(--focus-color);
 
-  /* ---- Gradients ---- */
-  --gradient-primary: linear-gradient(135deg, #1E3A5F 0%, #2A5298 100%);
-  --gradient-gold: linear-gradient(135deg, #F4A825 0%, #F7C948 100%);
-  --gradient-teal: linear-gradient(135deg, #2EC4B6 0%, #3DD6C8 100%);
+  --gradient-brand: linear-gradient(135deg, var(--blue-800) 0%, var(--blue-700) 100%);
+  --color-overlay: color-mix(in srgb, var(--blue-800) 60%, transparent);
+  --color-overlay-strong: color-mix(in srgb, var(--blue-800) 90%, transparent);
+  --shadow-action: 0 0 10px color-mix(in srgb, var(--blue-600) 30%, transparent);
+  --shadow-highlight: 0 0 10px color-mix(in srgb, var(--yellow-500) 30%, transparent);
+
+  --logo-main: var(--blue-800);
+  --logo-accent: var(--blue-600);
 
   /* ---- Typography ---- */
   --font-ar: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
   --font-en: 'Poppins', 'Segoe UI', Arial, sans-serif;
   --font-family: var(--font-ar);
 
-  --text-h1: 2.25rem;
-  --text-h2: 1.75rem;
-  --text-h3: 1.375rem;
+  /* المقاسات: 12 14 16 18 20 24 32 48 فقط، وارتفاع السطر العربي 1.5 */
+  --text-display: 3rem;
+  --text-h1: 2rem;
+  --text-h2: 1.5rem;
+  --text-h3: 1.25rem;
   --text-h4: 1.125rem;
   --text-body-lg: 1.125rem;
   --text-body: 1rem;
@@ -73,10 +131,10 @@
   --weight-semibold: 600;
   --weight-bold: 700;
 
-  --leading-tight: 1.2;
-  --leading-snug: 1.3;
+  --leading-tight: 1.5;
+  --leading-snug: 1.5;
   --leading-normal: 1.5;
-  --leading-relaxed: 1.6;
+  --leading-relaxed: 1.75;
 
   /* ---- Spacing (4px base) ---- */
   --space-xxs: 0.25rem;   /* 4px */
@@ -90,20 +148,19 @@
   --space-4xl: 6rem;      /* 96px */
 
   /* ---- Border Radius ---- */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
   --radius-full: 9999px;
 
-  /* ---- Shadows ---- */
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.16);
-  --shadow-gold: 0 4px 12px rgba(244, 168, 37, 0.3);
-  --shadow-navy: 0 4px 12px rgba(30, 58, 95, 0.2);
-
+  /* ---- Shadows (بلا إزاحة) ---- */
+  --shadow-sm: 0 0 12px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 0 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 0 20px rgba(0, 0, 0, 0.16);
+  --shadow-xl: 0 0 20px rgba(0, 0, 0, 0.16);
   /* ---- Transitions ---- */
   --duration-instant: 100ms;
   --duration-fast: 200ms;
@@ -129,31 +186,55 @@
   /* ---- Layout ---- */
   --navbar-height: 64px;
   --sidebar-width: 280px;
-  --max-content-width: 1440px;
+  --max-content-width: 1200px;
+  --page-gutter: 30px;
+  --page-top: 32px;
+  --page-bottom: 96px;
 }
 
 /* ============================================
    Dark Mode
    ============================================ */
 [data-theme="dark"] {
-  --bg-page: #121820;
-  --bg-card: #1A2332;
-  --bg-section: #1E2D3D;
-  --bg-input: #1A2332;
-  --text-primary: #E8E8E8;
-  --text-secondary: #A0AEC0;
-  --text-muted: #718096;
-  --text-inverse: #121820;
-  --border-color: #2D3748;
-  --border-focus: var(--color-gold);
+  --bg-page: #0C1322;
+  --bg-card: #141D31;
+  --bg-section: #1B2740;
+  --bg-input: #141D31;
+  --border-color: #2B3A5A;
+  --text-primary: #F3F3F3;
+  --text-secondary: #B6C0D4;
+  --text-muted: #97A3BA;
+  --text-inverse: #0C1322;
+  --text-brand: #FFFFFF;
+  --text-link: var(--blue-300);
+  --text-highlight: var(--yellow-400);
+  --text-success: var(--green-500);
+  --text-error: var(--red-200);
+  --text-warning: var(--yellow-400);
+  --text-info: var(--blue-300);
 
-  --color-navy: #2A5298;
-  --color-navy-dark: #1E3A5F;
+  --color-action: var(--brand-primary, var(--blue-500));
+  --color-action-secondary: var(--blue-300);
+  --color-on-action-secondary: var(--blue-800);
+  --color-selected-border: var(--blue-400);
+  --focus-color: var(--blue-400);
+  --surface-brand: #0A1A40;
 
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.4);
-  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --tint-brand: color-mix(in srgb, var(--blue-400) 16%, var(--bg-card));
+  --tint-selected: var(--tint-brand);
+  --tint-info: var(--tint-brand);
+  --tint-highlight: color-mix(in srgb, var(--yellow-500) 16%, var(--bg-card));
+  --tint-warning: var(--tint-highlight);
+  --tint-success: color-mix(in srgb, var(--green-600) 18%, var(--bg-card));
+  --tint-error: color-mix(in srgb, var(--red-400) 16%, var(--bg-card));
+
+  --logo-main: #FFFFFF;
+  --logo-accent: var(--blue-400);
+
+  --shadow-sm: 0 0 12px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 0 12px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 0 20px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 0 20px rgba(0, 0, 0, 0.5);
 }
 
 /* ============================================
@@ -161,14 +242,19 @@
    ============================================ */
 @media (max-width: 768px) {
   :root {
-    --text-h1: 1.75rem;
-    --text-h2: 1.375rem;
+    --text-display: 2rem;
+    --text-h1: 1.5rem;
+    --text-h2: 1.25rem;
     --text-h3: 1.125rem;
     --text-h4: 1rem;
     --text-body-lg: 1rem;
-    --text-body: 0.875rem;
-    --text-body-sm: 0.8125rem;
 
     --navbar-height: 56px;
+    --page-top: 24px;
+    --page-bottom: 64px;
   }
+}
+
+@media (max-width: 602px) {
+  :root { --page-gutter: 15px; }
 }

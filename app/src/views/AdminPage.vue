@@ -22,19 +22,19 @@ const permissionList = Object.values(PERMISSIONS);
     <header class="admin-header">
       <div class="badge-row">
         <span class="role-pill font-ar">
-          <AppIcon name="Shield" :size="18" color="var(--color-gold)" />
+          <AppIcon name="Shield" :size="18" color="var(--text-link)" />
           سوبر أدمن — صلاحيات كاملة
         </span>
       </div>
-      <h1 class="font-ar text-navy">إدارة المنصة</h1>
+      <h1 class="font-ar text-brand">إدارة المنصة</h1>
       <p class="font-ar text-secondary">
         مرحباً <strong>{{ user?.name }}</strong> — يمكنك الوصول لكل أجزاء النظام والمحتوى والإعدادات (وضع تجريبي بدون خادم).
       </p>
     </header>
 
     <AppCard v-if="isSuperAdmin" padding="lg" class="perms-card">
-      <h2 class="font-ar text-navy section-title">
-        <AppIcon name="Key" :size="20" color="var(--color-gold)" />
+      <h2 class="font-ar text-brand section-title">
+        <AppIcon name="Key" :size="20" color="var(--text-link)" />
         الصلاحيات المفعّلة
       </h2>
       <p class="font-ar text-secondary mb-md">
@@ -46,7 +46,7 @@ const permissionList = Object.values(PERMISSIONS);
           {{ p }}
         </li>
         <li class="font-ar perm-item perm-wild">
-          <AppIcon name="Sparkles" :size="16" color="var(--color-gold)" />
+          <AppIcon name="Sparkles" :size="16" color="var(--text-link)" />
           <strong>وأي صلاحية future (*)</strong>
         </li>
       </ul>
@@ -64,8 +64,8 @@ const permissionList = Object.values(PERMISSIONS);
       <RouterLink v-for="link in adminLinks" :key="link.to" :to="link.to" class="quick-link">
         <AppCard hoverable padding="lg">
           <div class="quick-inner">
-            <AppIcon :name="link.icon" :size="28" color="var(--color-navy)" />
-            <h3 class="font-ar text-navy">{{ link.label }}</h3>
+            <AppIcon :name="link.icon" :size="28" color="var(--text-link)" />
+            <h3 class="font-ar text-brand">{{ link.label }}</h3>
             <p class="font-ar text-secondary text-body-sm">{{ link.desc }}</p>
           </div>
         </AppCard>
@@ -76,7 +76,7 @@ const permissionList = Object.values(PERMISSIONS);
 
 <style scoped>
 .admin-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 960px;
   margin: 0 auto;
 }
@@ -94,12 +94,12 @@ const permissionList = Object.values(PERMISSIONS);
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-xs) var(--space-md);
-  background: linear-gradient(135deg, rgba(30, 58, 95, 0.12) 0%, rgba(244, 168, 37, 0.15) 100%);
+  background: linear-gradient(135deg, var(--tint-brand) 0%, var(--tint-brand) 100%);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full);
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .admin-header h1 {

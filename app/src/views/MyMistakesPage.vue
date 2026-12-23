@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { useCurriculumStore } from '@/stores/curriculum';
 import { useQuizStore } from '@/stores/quiz';
 import { useAuth } from '@/composables/useAuth';
+import { useAuthRedirect } from '@/composables/useAuthRedirect';
 import { useToast } from '@/composables/useToast';
 import AppButton from '@/components/common/AppButton.vue';
 import AppBadge from '@/components/common/AppBadge.vue';
@@ -17,6 +18,7 @@ const curriculumStore = useCurriculumStore();
 const quizStore = useQuizStore();
 const { user } = useAuth();
 const toast = useToast();
+const { loginThenReturn } = useAuthRedirect();
 
 const selectedSubjectId = ref('');
 const selectedDifficulty = ref<'' | QuestionDifficulty>('');
@@ -27,27 +29,7 @@ const mistakes = ref<MyMistakeItem[]>([]);
 const total = ref(0);
 const expandedIds = ref<Set<string>>(new Set());
 
-const availableSubjects = computed(() => {
-  if (user.value?.role === 'student' && user.value.stage && user.value.grade) {
-    const mine = curriculumStore.subjectsForUser(user.value);
-    if (mine.length > 0) return mine;
-  }
-  const seen = new Set<string>();
-  const out = [];
-  for (const st of curriculumStore.stages) {
-    for (const gr of st.grades) {
-      for (const tm of gr.terms) {
-        for (const s of tm.subjects) {
-          if (!seen.has(s.id)) {
-            seen.add(s.id);
-            out.push(s);
-          }
-        }
-      }
-    }
-  }
-  return out;
-});
+const availableSubjects = computed(() => curriculumStore.practiceSubjects(user.value ?? null));
 
 const difficultyLabel: Record<QuestionDifficulty, string> = {
   easy: 'سهل',
@@ -103,6 +85,7 @@ async function practiceMistakesNow() {
       await router.push('/quiz/session');
     } else {
       toast.error(res.error ?? 'لا توجد أسئلة خاطئة متاحة حالياً للتدريب');
+      if (quizStore.needsLogin) await loginThenReturn();
     }
   } finally {
     starting.value = false;
@@ -125,7 +108,7 @@ onMounted(async () => {
   <div class="mistakes-page container">
     <header class="page-head">
       <div>
-        <h1 class="font-ar text-navy">بنك أخطائي</h1>
+        <h1 class="font-ar text-brand">بنك أخطائي</h1>
         <p class="font-ar text-secondary">
           كل الأسئلة التي أخطأت فيها سابقاً محفوظة هنا لمراجعتها وإتقانها.
         </p>
@@ -136,7 +119,7 @@ onMounted(async () => {
         @click="practiceMistakesNow"
       >
         <AppIcon name="RotateCcw" :size="16" />
-        <span style="margin-inline-start: 6px">تدرّب على أخطائي الآن</span>
+        <span>تدرّب على أخطائي الآن</span>
       </AppButton>
     </header>
 
@@ -176,7 +159,7 @@ onMounted(async () => {
 
     <div v-else-if="mistakes.length === 0" class="state-card">
       <AppIcon name="CheckCircle2" :size="48" color="var(--color-success)" />
-      <h2 class="font-ar text-navy">ممتاز! لا توجد أخطاء مسجّلة</h2>
+      <h2 class="font-ar text-brand">ممتاز! لا توجد أخطاء مسجّلة</h2>
       <p class="font-ar text-secondary">
         استمر في حل الأسئلة من بنك الأسئلة، وإذا أخطأت في أي سؤال سيظهر هنا للمراجعة السريعة.
       </p>
@@ -222,7 +205,7 @@ onMounted(async () => {
 
 <style scoped>
 .mistakes-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 960px;
   margin: 0 auto;
 }
@@ -238,7 +221,7 @@ onMounted(async () => {
 
 .page-head h1 {
   font-size: var(--text-h1);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-xxs);
 }
 
 .filters-bar {
@@ -250,13 +233,13 @@ onMounted(async () => {
   padding: var(--space-md) var(--space-lg);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
 }
 
 .filter-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xxs);
   min-width: 180px;
 }
 
@@ -268,15 +251,15 @@ onMounted(async () => {
 .filter-select {
   height: 40px;
   padding: 0 var(--space-sm);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
-  background: var(--bg-section);
+  background-color: var(--bg-section);
   color: var(--text-primary);
 }
 
 .count-pill {
   margin-inline-start: auto;
-  padding: 8px 14px;
+  padding: var(--space-xs) 14px;
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-error) 10%, transparent);
   color: var(--text-primary);
@@ -293,7 +276,7 @@ onMounted(async () => {
   padding: var(--space-3xl) var(--space-lg);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
 }
 
 .state-card--error {
@@ -310,7 +293,7 @@ onMounted(async () => {
   padding: var(--space-lg);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
@@ -350,8 +333,8 @@ onMounted(async () => {
 .exp-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: var(--color-teal);
+  gap: var(--space-xxs);
+  color: var(--text-success);
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -360,7 +343,7 @@ onMounted(async () => {
 .exp-body {
   margin-top: var(--space-xs);
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--bg-section);
   color: var(--text-secondary);
   font-size: var(--text-body-sm);

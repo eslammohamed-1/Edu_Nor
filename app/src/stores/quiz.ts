@@ -10,6 +10,7 @@ import { fetchPublicQuizzes } from '@/services/quizzesService';
 import {
   checkPracticeAnswer,
   saveQuizAttemptAnswer,
+  StartAttemptError,
   startQuizAttempt,
   submitQuizAttempt,
   updateAttemptFlags,
@@ -23,9 +24,19 @@ function canSyncQuizAttempts(): boolean {
   return Boolean(getApiBase() && readStoredAuth()?.token);
 }
 
+/**
+ * الخادم متصل لكن لا توجد جلسة. أسئلة الخادم تصل بلا إجابات صحيحة،
+ * فالتصحيح في المتصفح يعطي 0% دائمًا؛ لذلك يلزم تسجيل الدخول.
+ */
+function mustLogin(): boolean {
+  return Boolean(getApiBase() && !readStoredAuth()?.token);
+}
+
+const LOGIN_FIRST = 'سجّل دخولك أولاً لتبدأ الاختبار';
+
 export const useQuizStore = defineStore('quiz', () => {
-  /** المصدر الموحّد: fixtures ثم استبدالها باستجابة `/api/v1/quizzes`، مع تحديث كل سؤال من `/api/v1/questions-bank` عند وجود مطابقة لـ id. */
-  const quizCatalog = ref<Quiz[]>(seedQuizzes.map((q) => ({ ...q })));
+  /** من `/api/v1/quizzes` (أو fixtures في وضع العرض بلا خادم)، مع تحديث كل سؤال من `/api/v1/questions-bank` عند وجود مطابقة لـ id. */
+  const quizCatalog = ref<Quiz[]>(getApiBase() ? [] : seedQuizzes.map((q) => ({ ...q })));
 
   async function hydrateQuizzesFromApi(): Promise<void> {
     if (!getApiBase()) return;
@@ -33,7 +44,7 @@ export const useQuizStore = defineStore('quiz', () => {
       fetchPublicQuizzes(),
       fetchPublicQuestionsBank()
     ]);
-    if (!remote?.length) return;
+    if (!remote) return;
     quizCatalog.value = mergeQuizzesWithQuestionBank(remote, bank ?? new Map());
   }
 
@@ -62,6 +73,10 @@ export const useQuizStore = defineStore('quiz', () => {
   const checkedQuestionIds = ref<Set<string>>(new Set());
   const lastSubmitResults = ref<SubmitQuizAttemptResultItem[]>([]);
   const lastDynamicFilters = ref<DynamicAttemptFilters | null>(null);
+  /** سبب رفض الخادم لآخر محاولة بدء أو تسليم — لعرضه للطالب. */
+  const lastError = ref<string | null>(null);
+  /** آخر محاولة بدء رُفضت لعدم وجود جلسة صالحة. */
+  const needsLogin = ref(false);
 
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   const SAVE_DEBOUNCE_MS = 450;
@@ -124,8 +139,22 @@ export const useQuizStore = defineStore('quiz', () => {
   }
 
   async function startQuiz(quizId: string, mode: AttemptMode = 'exam'): Promise<boolean> {
-    const quiz = findQuizById(quizId);
-    if (!quiz) return false;
+    lastError.value = null;
+    needsLogin.value = mustLogin();
+    if (needsLogin.value) {
+      lastError.value = LOGIN_FIRST;
+      return false;
+    }
+    let quiz = findQuizById(quizId);
+    if (!quiz && canSyncQuizAttempts()) {
+      // رابط مباشر أو تحديث الصفحة: اختبارات الإدارة لم تصل من الخادم بعد
+      await hydrateQuizzesFromApi();
+      quiz = findQuizById(quizId);
+    }
+    if (!quiz) {
+      lastError.value = 'الاختبار غير موجود أو لم يعد متاحًا';
+      return false;
+    }
     lastDynamicFilters.value = null;
     initSessionState(quiz, mode);
 
@@ -146,11 +175,16 @@ export const useQuizStore = defineStore('quiz', () => {
           answers.value = nextAnswers;
         }
         return true;
-      } catch {
-        currentAttemptId.value = null;
-        attemptExpiresAt.value = null;
-        startedAt.value = new Date().toISOString();
-        return true;
+      } catch (err) {
+        // لا نكمل محليًا: النتيجة لن تُحفظ، وأسئلة الخادم بلا إجابات فتصحيحها هنا غير صحيح.
+        reset();
+        needsLogin.value = err instanceof StartAttemptError && err.status === 401;
+        lastError.value = needsLogin.value
+          ? LOGIN_FIRST
+          : err instanceof StartAttemptError && err.status < 500
+            ? err.message
+            : 'تعذّر بدء الاختبار من الخادم. حاول مرة أخرى.';
+        return false;
       }
     }
 
@@ -163,6 +197,8 @@ export const useQuizStore = defineStore('quiz', () => {
     filters: DynamicAttemptFilters;
     title?: string;
   }): Promise<{ ok: boolean; error?: string; paywallCode?: string; paywallNotice?: string }> {
+    needsLogin.value = mustLogin();
+    if (needsLogin.value) return { ok: false, error: LOGIN_FIRST };
     const title =
       params.title ??
       params.filters.title ??
@@ -196,6 +232,8 @@ export const useQuizStore = defineStore('quiz', () => {
         attemptExpiresAt.value = remote.expiresAt ?? null;
         return { ok: true, paywallNotice: remote.paywallNotice };
       } catch (err) {
+        needsLogin.value = err instanceof StartAttemptError && err.status === 401;
+        if (needsLogin.value) return { ok: false, error: LOGIN_FIRST };
         const paywallCode =
           err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
             ? err.code
@@ -208,7 +246,7 @@ export const useQuizStore = defineStore('quiz', () => {
       }
     }
 
-    // Offline / guest demo fallback from local quiz catalog
+    // Offline demo fallback (no API configured) from local quiz catalog
     const allQuestions: AnyQuestion[] = quizCatalog.value.flatMap((qz) =>
       qz.questions.map((q) => ({
         ...q,
@@ -285,7 +323,7 @@ export const useQuizStore = defineStore('quiz', () => {
     };
 
     const aid = currentAttemptId.value;
-    if (aid && canSyncQuizAttempts()) {
+    if (aid) {
       try {
         const res = await checkPracticeAnswer(aid, questionId, rawValue);
         const updatedQuestions = [...currentQuiz.value.questions];
@@ -297,7 +335,6 @@ export const useQuizStore = defineStore('quiz', () => {
         markChecked();
         return { isCorrect: res.isCorrect, explanation: res.explanation };
       } catch {
-        /* fall through to local grading only if offline */
         return null;
       }
     }
@@ -411,11 +448,18 @@ export const useQuizStore = defineStore('quiz', () => {
 
   async function submitQuiz(): Promise<QuizAttempt | null> {
     if (!currentQuiz.value || !startedAt.value) return null;
+    lastError.value = null;
 
     await flushPendingAnswerSaves();
 
     const aid = currentAttemptId.value;
-    if (aid && canSyncQuizAttempts()) {
+    if (aid && mustLogin()) {
+      // خرج من تبويب آخر أثناء الحل: المحاولة على الخادم ولا تُصحَّح هنا
+      lastError.value =
+        'انتهت جلستك. سجّل الدخول في تبويب جديد، ثم ارجع هنا واضغط تسليم. إجاباتك موجودة.';
+      return null;
+    }
+    if (aid) {
       try {
         const result = await submitQuizAttempt(aid);
         const resultItems = result.results ?? [];
@@ -460,10 +504,9 @@ export const useQuizStore = defineStore('quiz', () => {
         currentAttemptId.value = null;
         return attempt;
       } catch {
-        const fallback = buildLocalGradedAttempt();
-        if (fallback) submitted.value = true;
-        currentAttemptId.value = null;
-        return fallback;
+        // المحاولة تبقى مفتوحة ليعيد الطالب التسليم بدل عرض نتيجة لم تُسجَّل.
+        lastError.value = 'تعذّر تسليم الاختبار. إجاباتك موجودة، حاول التسليم مرة أخرى.';
+        return null;
       }
     }
 
@@ -506,6 +549,8 @@ export const useQuizStore = defineStore('quiz', () => {
     checkedQuestionIds,
     lastSubmitResults,
     lastDynamicFilters,
+    lastError,
+    needsLogin,
     currentQuestion,
     progress,
     answeredCount,

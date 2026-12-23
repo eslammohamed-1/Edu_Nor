@@ -12,7 +12,7 @@ const props = withDefaults(
     color?: string;
     unitLabel?: string;
   }>(),
-  { color: 'var(--color-navy)', unitLabel: '' }
+  { color: 'var(--text-link)', unitLabel: '' }
 );
 
 const W = 400;
@@ -98,7 +98,7 @@ const sum = computed(() => props.values.reduce((a, b) => a + b, 0));
 <style scoped>
 .kpi-chart {
   background: var(--bg-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-color);
   padding: var(--space-md) var(--space-lg);
 }
@@ -114,8 +114,8 @@ const sum = computed(() => props.values.reduce((a, b) => a + b, 0));
   height: 120px;
 }
 .chart-foot {
-  margin-top: 0.5rem;
-  font-size: 0.75rem;
+  margin-top: var(--space-xs);
+  font-size: var(--text-caption);
   color: var(--text-muted);
   text-align: center;
 }

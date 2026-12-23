@@ -6,14 +6,20 @@ import { writeAuditLog } from '../lib/audit.js';
 import {
   createPaymobCheckout,
   isPaymobConfigured,
+  paymobAmountCents,
   verifyPaymobWebhookHmac
 } from '../lib/payment-providers.js';
 import {
   activateSubscriptionForUser,
+  assertTransferRefUnused,
   getPaywallConfig,
   getUserEntitlement,
+  lockUserSubscriptions,
   normalizeRedeemCode,
-  serializePlan
+  normalizeTransferRef,
+  payOrderAndActivate,
+  serializePlan,
+  TransferRefUsedError
 } from '../lib/subscriptions.js';
 
 const redeemSchema = z.object({
@@ -120,28 +126,34 @@ export const subscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async (app,
       return reply.status(400).send({ error: 'الباقة المرتبطة بهذا الكود غير متاحة حالياً' });
     }
 
-    // Atomic conditional increment to prevent double redemption races
-    const inc = await prisma.redeemCode.updateMany({
-      where: {
-        id: codeRow.id,
-        active: true,
-        usedCount: { lt: codeRow.maxUses }
-      },
-      data: {
-        usedCount: { increment: 1 }
-      }
+    // الكود والاشتراك معًا: لو التفعيل فشل لا يُحسب الكود مستخدمًا
+    const result = await prisma.$transaction(async (tx) => {
+      await lockUserSubscriptions(tx, authUser.id);
+      const usedBefore = await tx.userSubscription.findFirst({
+        where: { userId: authUser.id, redeemCodeId: codeRow.id },
+        select: { id: true }
+      });
+      if (usedBefore) return 'used_before' as const;
+      const inc = await tx.redeemCode.updateMany({
+        where: { id: codeRow.id, active: true, usedCount: { lt: codeRow.maxUses } },
+        data: { usedCount: { increment: 1 } }
+      });
+      if (inc.count !== 1) return 'exhausted' as const;
+      return activateSubscriptionForUser(tx, {
+        userId: authUser.id,
+        plan: codeRow.plan,
+        provider: 'redeem_code',
+        redeemCodeId: codeRow.id,
+        metaJson: { code: codeRow.code }
+      });
     });
-    if (inc.count !== 1) {
+    if (result === 'used_before') {
+      return reply.status(409).send({ error: 'استخدمت هذا الكود من قبل' });
+    }
+    if (result === 'exhausted') {
       return reply.status(409).send({ error: 'تعذّر استخدام الكود — ربما تم استهلاكه للتو' });
     }
-
-    const subscription = await activateSubscriptionForUser({
-      userId: authUser.id,
-      plan: codeRow.plan,
-      provider: 'redeem_code',
-      redeemCodeId: codeRow.id,
-      metaJson: { code: codeRow.code }
-    });
+    const subscription = result;
 
     const userRow = await prisma.user.findUnique({ where: { id: authUser.id } });
     await writeAuditLog(
@@ -193,19 +205,32 @@ export const subscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async (app,
           error: 'أدخل رقم الهاتف المُحوَّل منه ورقم مرجع عملية التحويل'
         });
       }
+      const senderPhone = parsed.data.senderPhone.trim();
+      const transferRef = normalizeTransferRef(parsed.data.transferRef);
       const cfg = await getPaywallConfig(env);
-      const order = await prisma.paymentOrder.create({
-        data: {
-          userId: userRow.id,
-          planId: plan.id,
-          provider: 'vodafone_cash',
-          status: 'pending',
-          amountEgp: plan.priceEgp,
-          currency: 'EGP',
-          senderPhone: parsed.data.senderPhone.trim(),
-          transferRef: parsed.data.transferRef.trim()
+      let order;
+      try {
+        order = await prisma.$transaction(async (tx) => {
+          await assertTransferRefUnused(tx, transferRef, ['pending', 'paid']);
+          return tx.paymentOrder.create({
+            data: {
+              userId: userRow.id,
+              planId: plan.id,
+              provider: 'vodafone_cash',
+              status: 'pending',
+              amountEgp: plan.priceEgp,
+              currency: 'EGP',
+              senderPhone,
+              transferRef
+            }
+          });
+        });
+      } catch (err) {
+        if (err instanceof TransferRefUsedError) {
+          return reply.status(409).send({ error: err.message });
         }
-      });
+        throw err;
+      }
 
       return reply.status(201).send({
         order: {
@@ -305,7 +330,8 @@ export const subscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async (app,
     const merchantOrderId =
       typeof orderObj.merchant_order_id === 'string' ? orderObj.merchant_order_id : null;
 
-    if (!success || pending) {
+    // عمليات الاسترداد والإلغاء تصل أيضًا بـ success=true
+    if (!success || pending || obj.is_refunded === true || obj.is_voided === true) {
       return reply.send({ ok: true, ignored: true });
     }
 
@@ -321,9 +347,11 @@ export const subscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async (app,
         where: { id: merchantOrderId },
         include: { plan: true }
       });
+      // merchant_order_id غير مشمول بالتوقيع، فلا يُقبل لو الطلب مربوط برقم Paymob مختلف
+      if (order?.providerOrderId && order.providerOrderId !== providerOrderId) order = null;
     }
 
-    if (!order) {
+    if (!order || order.provider !== 'paymob') {
       return reply.status(404).send({ error: 'الطلب غير موجود' });
     }
 
@@ -331,22 +359,33 @@ export const subscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async (app,
       return reply.send({ ok: true, alreadyPaid: true });
     }
 
-    await prisma.paymentOrder.update({
-      where: { id: order.id },
-      data: {
-        status: 'paid',
-        providerTxId: txId,
-        reviewedAt: new Date()
-      }
-    });
+    if (
+      Number(obj.amount_cents) !== paymobAmountCents(order.amountEgp) ||
+      obj.currency !== order.currency
+    ) {
+      req.log.warn(
+        { orderId: order.id, amountCents: obj.amount_cents, currency: obj.currency },
+        'paymob amount does not match order'
+      );
+      await prisma.paymentOrder.updateMany({
+        where: { id: order.id, status: 'pending' },
+        data: {
+          notes: `المبلغ الواصل من Paymob لا يطابق الطلب: ${String(obj.amount_cents)} قرش ${String(obj.currency)}، عملية ${txId ?? '—'}`
+        }
+      });
+      return reply.send({ ok: true, ignored: true });
+    }
 
-    await activateSubscriptionForUser({
-      userId: order.userId,
-      plan: order.plan,
-      provider: 'paymob',
-      paymentOrderId: order.id,
+    // providerTxId فارغ = لم تُحتسب له عملية من قبل، فإعادة الإرسال لا تعيد تفعيل طلب ملغي
+    const subscription = await payOrderAndActivate({
+      order,
+      claimable: { status: { in: ['pending', 'failed', 'rejected'] }, providerTxId: null },
+      data: { providerTxId: txId },
       metaJson: { providerTxId: txId }
     });
+    if (!subscription) {
+      return reply.send({ ok: true, alreadyPaid: true });
+    }
 
     try {
       await prisma.notification.create({

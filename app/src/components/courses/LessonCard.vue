@@ -39,7 +39,7 @@ function formatDuration(minutes: number): string {
       </div>
 
       <div class="lesson-type">
-        <AppIcon :name="questionCount && questionCount > 0 ? 'HelpCircle' : iconForType(lesson.type)" :size="20" :color="active ? 'var(--color-gold)' : 'var(--color-navy)'" />
+        <AppIcon :name="questionCount && questionCount > 0 ? 'HelpCircle' : iconForType(lesson.type)" :size="20" :color="active ? 'var(--text-link)' : 'var(--text-link)'" />
       </div>
 
       <div class="lesson-body">
@@ -79,7 +79,7 @@ function formatDuration(minutes: number): string {
   overflow: hidden;
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -92,13 +92,13 @@ function formatDuration(minutes: number): string {
 }
 
 .lesson-card:hover {
-  border-color: var(--color-gold);
-  background-color: rgba(244, 168, 37, 0.04);
+  border-color: var(--color-selected-border);
+  background-color: var(--tint-selected);
 }
 
 .lesson-card--active {
-  border-color: var(--color-gold);
-  background-color: rgba(244, 168, 37, 0.08);
+  border-color: var(--color-selected-border);
+  background-color: var(--tint-selected);
 }
 
 .lesson-card--done {
@@ -119,8 +119,8 @@ function formatDuration(minutes: number): string {
 }
 
 .lesson-card--active .lesson-index {
-  background-color: var(--color-gold);
-  color: var(--color-navy);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
 }
 
 .index-num {
@@ -166,29 +166,29 @@ function formatDuration(minutes: number): string {
 }
 
 .q-chip {
-  color: var(--color-navy);
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
 }
 
 .mastery-chip {
-  padding: 2px 8px;
+  padding: 2px var(--space-xs);
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-teal) 14%, transparent);
-  color: var(--color-teal);
+  background: var(--tint-success);
+  color: var(--text-success);
   font-weight: var(--weight-semibold);
 }
 
 .lesson-progress {
   height: 4px;
   width: 100%;
-  background: var(--color-gray-200);
-  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--border-color);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   overflow: hidden;
 }
 
 .lesson-progress__fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--color-gold), rgba(244, 168, 37, 0.65));
+  background: linear-gradient(90deg, var(--color-action), color-mix(in srgb, var(--color-action) 65%, transparent));
   transition: width 0.35s var(--ease-smooth);
 }
 </style>

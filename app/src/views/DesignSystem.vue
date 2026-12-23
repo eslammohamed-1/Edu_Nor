@@ -13,12 +13,47 @@ import { ref } from 'vue';
 const { success, error } = useToast();
 const showModal = ref(false);
 const inputValue = ref('');
+
+const ramps = {
+  blue: [50, 100, 200, 300, 400, 500, 600, 700, 800],
+  yellow: [100, 400, 500, 700],
+  green: [100, 500, 600, 700, 800],
+  red: [100, 200, 400, 500, 600]
+};
+const roles = [
+  '--color-action',
+  '--color-highlight',
+  '--surface-brand',
+  '--text-brand',
+  '--text-link',
+  '--tint-brand',
+  '--tint-highlight',
+  '--color-success-strong',
+  '--color-error-strong'
+];
 </script>
 
 <template>
   <div class="design-system-preview container p-lg">
-    <h1 class="text-navy mb-lg">EduNor Design System Preview</h1>
+    <h1 class="text-brand mb-lg">EduNor Design System Preview</h1>
     
+    <section class="mb-2xl">
+      <h2 class="mb-md">Colours</h2>
+      <div v-for="(steps, name) in ramps" :key="name" class="swatches mb-sm">
+        <figure v-for="step in steps" :key="step" class="swatch">
+          <span :style="{ background: `var(--${name}-${step})` }" />
+          <figcaption class="font-en">{{ name }}-{{ step }}</figcaption>
+        </figure>
+      </div>
+      <h3 class="mb-sm">Roles</h3>
+      <div class="swatches">
+        <figure v-for="role in roles" :key="role" class="swatch swatch--role">
+          <span :style="{ background: `var(${role})` }" />
+          <figcaption class="font-en" dir="ltr">{{ role }}</figcaption>
+        </figure>
+      </div>
+    </section>
+
     <!-- Buttons -->
     <section class="mb-2xl">
       <h2 class="mb-md">Buttons</h2>
@@ -38,7 +73,7 @@ const inputValue = ref('');
       <div class="grid-2 gap-lg">
         <AppCard title="Standard Card" hoverable>
           <template #header>
-            <h3 class="text-navy">Card Header</h3>
+            <h3 class="text-brand">Card Header</h3>
           </template>
           <p>This is a standard card with the EduNor brand shadow and border radius.</p>
           <template #footer>
@@ -47,7 +82,7 @@ const inputValue = ref('');
         </AppCard>
 
         <AppCard :bordered="false">
-          <h3 class="text-gold mb-sm">No Border Card</h3>
+          <h3 class="text-link mb-sm">No Border Card</h3>
           <p>Cards can also be used without borders for a cleaner look on section backgrounds.</p>
         </AppCard>
       </div>
@@ -79,11 +114,11 @@ const inputValue = ref('');
         <AppBadge>Primary</AppBadge>
         <AppBadge variant="success">Success</AppBadge>
         <AppBadge variant="danger">Danger</AppBadge>
-        <AppBadge variant="teal">Teal Accent</AppBadge>
+        <AppBadge variant="gold">Highlight</AppBadge>
         <div class="flex gap-sm items-center ml-lg">
-          <AppIcon name="BookOpen" color="var(--color-navy)" />
-          <AppIcon name="GraduationCap" color="var(--color-gold)" />
-          <AppIcon name="Star" color="var(--color-teal)" />
+          <AppIcon name="BookOpen" color="var(--text-link)" />
+          <AppIcon name="GraduationCap" color="var(--text-link)" />
+          <AppIcon name="Star" color="var(--color-highlight)" />
         </div>
       </div>
     </section>
@@ -143,4 +178,8 @@ const inputValue = ref('');
 .mb-xl { margin-bottom: var(--space-xl); }
 .mb-2xl { margin-bottom: var(--space-2xl); }
 .ml-lg { margin-left: var(--space-lg); }
+.swatches { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.swatch { width: 88px; font-size: var(--text-caption); }
+.swatch--role { width: 168px; }
+.swatch span { display: block; height: 48px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); }
 </style>

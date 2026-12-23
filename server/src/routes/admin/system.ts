@@ -8,7 +8,8 @@ import { readRefreshCookie } from '../../lib/refreshCookie.js';
 import { toPublicUser } from '../../lib/user-mapper.js';
 import { writeAuditLog } from '../../lib/audit.js';
 import { applyContentSnapshotToDatabase } from '../../lib/catalog-content.js';
-import { assertValidAdminQuizzesPayload } from '../../lib/quiz-content.js';
+import { parseAdminQuizzesPayload } from '../../lib/admin-quizzes.js';
+import { saveAdminQuizzes } from '../../lib/sync-quizzes-relational.js';
 import {
   activeGradesConfigSchema,
   getActiveGradesConfig,
@@ -17,6 +18,9 @@ import {
 import { errorSchema, okTrueSchema, publicUserSchema } from '../../lib/openapi-schemas.js';
 
 const snapshotKeys = new Set(['content', 'quizzes', 'settings']);
+
+/** لقطة المحتوى تحمل الكتالوج كاملًا (~4MB) — الحد الافتراضي 1MB كان يرفض كل حفظ بـ 413. نفس حد nginx. */
+const SNAPSHOT_BODY_LIMIT = 25 * 1024 * 1024;
 
 function parseJsonMaybe<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -74,6 +78,9 @@ export const adminSystemRoutes: FastifyPluginAsync<{ env: Env }> = async (app, {
   app.put(
     '/snapshots/:key',
     {
+      bodyLimit: SNAPSHOT_BODY_LIMIT,
+      // قبل قراءة الجسم: لا نستقبل 25MB من غير سوبر أدمن (حارس preHandler يعمل بعد القراءة)
+      onRequest: preRequireSuperAdmin,
       schema: {
         params: { type: 'object', properties: { key: { type: 'string' } }, required: ['key'] },
         body: { type: 'object', required: ['data'], properties: { data: {} }, additionalProperties: false },
@@ -104,24 +111,28 @@ export const adminSystemRoutes: FastifyPluginAsync<{ env: Env }> = async (app, {
         }
       }
 
+      let updatedAt: Date;
       if (key === 'quizzes') {
+        let quizzes: Record<string, unknown>[];
         try {
-          assertValidAdminQuizzesPayload(parsed.data.data);
+          quizzes = parseAdminQuizzesPayload(parsed.data.data);
         } catch (e) {
           const msg = e instanceof Error ? e.message : 'خطأ في التحقق من الاختبارات';
           await reply.status(400).send({ error: msg });
           return;
         }
+        ({ updatedAt } = await saveAdminQuizzes(quizzes));
+      } else {
+        const dataJson = JSON.stringify(parsed.data.data);
+        ({ updatedAt } = await prisma.adminSnapshot.upsert({
+          where: { key },
+          create: { key, dataJson },
+          update: { dataJson }
+        }));
       }
-
-      const row = await prisma.adminSnapshot.upsert({
-        where: { key },
-        create: { key, dataJson: JSON.stringify(parsed.data.data) },
-        update: { dataJson: JSON.stringify(parsed.data.data) }
-      });
       const actor = await actorFromRequest(req);
       await writeAuditLog(req, `snapshot.${key}.update`, actor, { type: 'snapshot', id: key });
-      return reply.send({ ok: true, updatedAt: row.updatedAt.toISOString() });
+      return reply.send({ ok: true, updatedAt: updatedAt.toISOString() });
     }
   );
 

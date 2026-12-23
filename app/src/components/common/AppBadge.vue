@@ -21,54 +21,48 @@ withDefaults(defineProps<Props>(), {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding-inline: var(--space-xs);
+  padding-inline: var(--space-sm);
   border-radius: var(--radius-full);
+  font-size: var(--text-caption);
   font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 
-.badge--sm {
-  font-size: 10px;
-  height: 18px;
-}
-
-.badge--md {
-  font-size: var(--text-caption);
-  height: 24px;
-}
+.badge--sm { height: 20px; }
+.badge--md { height: 24px; }
 
 .badge--primary {
-  background-color: rgba(30, 58, 95, 0.1);
-  color: var(--color-navy);
+  background-color: var(--tint-brand);
+  color: var(--text-link);
 }
 
 .badge--success {
-  background-color: rgba(39, 174, 96, 0.1);
-  color: var(--color-success);
+  background-color: var(--tint-success);
+  color: var(--text-success);
 }
 
 .badge--warning {
-  background-color: rgba(243, 156, 18, 0.1);
-  color: var(--color-warning);
+  background-color: var(--tint-warning);
+  color: var(--text-warning);
 }
 
 .badge--danger {
-  background-color: rgba(231, 76, 60, 0.1);
-  color: var(--color-error);
+  background-color: var(--tint-error);
+  color: var(--text-error);
 }
 
 .badge--info {
-  background-color: rgba(52, 152, 219, 0.1);
-  color: var(--color-info);
+  background-color: var(--tint-info);
+  color: var(--text-info);
 }
 
 .badge--teal {
-  background-color: rgba(46, 196, 182, 0.1);
-  color: var(--color-teal);
+  background-color: var(--tint-success);
+  color: var(--text-success);
 }
 
 .badge--gold {
-  background-color: rgba(244, 168, 37, 0.12);
-  color: var(--color-gold, #c9a227);
+  background-color: var(--tint-highlight);
+  color: var(--text-highlight);
 }
 </style>

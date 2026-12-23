@@ -21,7 +21,7 @@ defineProps<Props>();
 <template>
   <section class="widget progress-chart">
     <header class="widget-head">
-      <h3 class="font-ar text-navy">تقدمك في المواد</h3>
+      <h3 class="font-ar text-brand">تقدمك في المواد</h3>
     </header>
 
     <div v-if="subjects.length === 0" class="empty font-ar text-secondary">
@@ -32,8 +32,8 @@ defineProps<Props>();
       <li v-for="subject in subjects" :key="subject.name" class="progress-row">
         <div class="row-head">
           <div class="subject-info">
-            <div class="subject-icon" :style="{ backgroundColor: subject.color + '15' }">
-              <AppIcon :name="subject.icon" :size="18" :color="subject.color" />
+            <div class="subject-icon subject-tile" :style="{ '--subject-color': subject.color }">
+              <AppIcon :name="subject.icon" :size="18" />
             </div>
             <strong class="font-ar">{{ subject.name }}</strong>
           </div>
@@ -52,7 +52,7 @@ defineProps<Props>();
 .widget {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-lg);
 }
 
@@ -97,7 +97,7 @@ defineProps<Props>();
 .subject-icon {
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -106,10 +106,17 @@ defineProps<Props>();
 .progress-text {
   font-size: var(--text-body-sm);
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .lessons-count {
   font-size: var(--text-caption);
+}
+
+.view-all,
+.plan-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
 }
 </style>

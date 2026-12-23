@@ -20,8 +20,8 @@ defineProps<Props>();
 <template>
   <section class="dashboard-stats">
     <div class="welcome">
-      <h1 class="welcome-title font-ar text-navy">
-        أهلاً بعودتك، <span class="text-gold">{{ userName }}</span> 👋
+      <h1 class="welcome-title font-ar text-brand">
+        أهلاً بعودتك، <span class="text-link">{{ userName }}</span> 👋
       </h1>
       <p class="welcome-subtitle font-ar text-secondary">
         لنواصل رحلة التعلم من حيث توقفنا.
@@ -30,8 +30,8 @@ defineProps<Props>();
 
     <div class="stats-grid">
       <div v-for="stat in stats" :key="stat.label" class="stat-card">
-        <div class="stat-icon" :style="{ backgroundColor: stat.color + '15' }">
-          <AppIcon :name="stat.icon" :size="24" :color="stat.color" />
+        <div class="stat-icon" :style="{ '--stat-color': stat.color }">
+          <AppIcon :name="stat.icon" :size="20" />
         </div>
         <div class="stat-body">
           <span class="stat-label font-ar">{{ stat.label }}</span>
@@ -64,7 +64,7 @@ defineProps<Props>();
 
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-md);
 }
 
@@ -72,26 +72,23 @@ defineProps<Props>();
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: var(--space-lg);
+  padding: var(--space-md);
   display: flex;
-  gap: var(--space-md);
-  align-items: center;
-  transition: all var(--duration-fast);
-}
-
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
+  flex-direction: row-reverse;
+  gap: var(--space-xs);
+  align-items: flex-start;
 }
 
 .stat-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: var(--radius-md);
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  color: var(--stat-color);
+  background: color-mix(in srgb, var(--stat-color) 12%, var(--bg-card));
 }
 
 .stat-body {
@@ -109,7 +106,7 @@ defineProps<Props>();
 .stat-value {
   font-size: var(--text-h3);
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--text-brand);
   line-height: 1.2;
 }
 
@@ -118,7 +115,11 @@ defineProps<Props>();
   align-items: center;
   gap: 2px;
   font-size: var(--text-caption);
-  color: var(--color-success);
+  color: var(--text-success);
   font-weight: var(--weight-medium);
+}
+
+@media (max-width: 768px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); }
 }
 </style>

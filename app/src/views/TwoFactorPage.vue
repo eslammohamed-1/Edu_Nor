@@ -5,10 +5,12 @@ import AppButton from '@/components/common/AppButton.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import AppInput from '@/components/common/AppInput.vue';
 import { useAuth } from '@/composables/useAuth';
+import { useAuthRedirect } from '@/composables/useAuthRedirect';
 import { useToast } from '@/composables/useToast';
 
 const router = useRouter();
 const { completeTwoFactor, isLoading, error, clearError, isSuperAdmin } = useAuth();
+const { redirectTarget, keepRedirect } = useAuthRedirect();
 const toast = useToast();
 
 const code = ref('');
@@ -23,7 +25,7 @@ async function submit() {
   const ok = await completeTwoFactor(code.value, remember.value);
   if (ok) {
     toast.success('تم التحقق');
-    router.push(isSuperAdmin.value ? '/admin' : '/dashboard');
+    router.push(redirectTarget.value ?? (isSuperAdmin.value ? '/admin' : '/dashboard'));
   } else if (error.value) {
     toast.error(error.value);
   }
@@ -33,13 +35,13 @@ async function submit() {
 <template>
   <main class="page">
     <section class="panel">
-      <RouterLink to="/login" class="brand-link font-ar">
-        <AppIcon name="GraduationCap" :size="32" color="var(--color-gold)" />
+      <RouterLink :to="keepRedirect('/login')" class="brand-link font-ar">
+        <AppIcon name="GraduationCap" :size="32" color="var(--logo-accent)" />
         <span>إديو نور</span>
       </RouterLink>
 
       <div class="card">
-        <h1 class="font-ar text-navy">التحقق الثنائي</h1>
+        <h1 class="font-ar text-brand">التحقق الثنائي</h1>
         <p class="text-secondary font-ar">
           أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو أحد رموز الاسترداد الاحتياطية لحساب السوبر أدمن.
         </p>
@@ -70,14 +72,14 @@ async function submit() {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  color: var(--color-navy);
+  color: var(--logo-main);
   font-weight: var(--weight-bold);
   margin-bottom: var(--space-lg);
 }
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   padding: var(--space-xl);
 }
 .form {

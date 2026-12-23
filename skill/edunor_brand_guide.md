@@ -43,57 +43,80 @@
 
 ## 🎨 Color Palette
 
-### Primary Colors
+One rule holds the identity together: **blue means "act here", yellow means "well done"**. Everything else is neutral.
+
+### Brand Blue
+
+| Step | Hex | Usage |
+|------|-----|-------|
+| Blue 50 | `#F2F6FF` | Selected card or choice |
+| Blue 100 | `#E6EEFF` | Icon tiles, soft badges, progress track |
+| Blue 200 | `#BFD3FF` | Borders on tinted areas |
+| Blue 300 | `#8FB2FB` | Links and icons in dark mode |
+| Blue 400 | `#6E9BF5` | Focus ring, selected border in dark mode |
+| Blue 500 | `#3A6FE0` | Main button in dark mode |
+| **Blue 600 (primary)** | `#2457C5` | Main button, links, active state, progress |
+| Blue 700 | `#173C8F` | Second stop of the brand gradient |
+| Blue 800 | `#0D2459` | Headings, footer, admin sidebar, brand bands |
+
+### Highlight Yellow
+
+| Step | Hex | Usage |
+|------|-----|-------|
+| Yellow 100 | `#FFF7E5` | Highlight badge background |
+| Yellow 400 | `#FFC239` | Highlight on dark or on Blue 800 |
+| **Yellow 500** | `#F5AA00` | Streak, points, stars, "most popular" |
+| Yellow 700 | `#8F6300` | Highlight text on light backgrounds |
+
+> [!IMPORTANT]
+> Yellow is never a button and never text on white (1.98:1).
+
+### Neutrals
 
 | Color | Hex | Usage |
 |-------|-----|-------|
-| Navy Blue | `#1E3A5F` | Backgrounds, headers, primary text |
-| Golden Yellow | `#F4A825` | CTAs, highlights, accents |
-
-### Secondary Colors
-
-| Color | Hex | Usage |
-|-------|-----|-------|
-| White | `#FFFFFF` | Page backgrounds, card backgrounds |
-| Dark Gray | `#333333` | Body text, paragraphs |
-| Light Gray | `#F5F5F5` | Section backgrounds, dividers |
-
-### Accent Color
-
-| Color | Hex | Usage |
-|-------|-----|-------|
-| Soft Teal | `#2EC4B6` | Secondary actions, badges, progress indicators |
+| White | `#FFFFFF` | Page and card backgrounds |
+| Grey 100 | `#F3F3F3` | Section backgrounds |
+| Grey 200 | `#E6E6E6` | Borders, dividers |
+| Muted | `#666666` | Hints, metadata |
+| Secondary | `#5C5C5C` | Supporting text |
+| Black | `#333333` | Body text |
 
 ### Semantic / Status Colors
 
-| Color | Hex | Usage |
-|-------|-----|-------|
-| Success Green | `#27AE60` | Correct answers, success messages, completion |
-| Error Red | `#E74C3C` | Wrong answers, error messages, warnings |
-| Warning Orange | `#F39C12` | Alerts, attention needed, pending states |
-| Info Blue | `#3498DB` | Tips, informational messages, hints |
+| Status | Fill, icon, border | Behind white text | Text | Soft background | Usage |
+|--------|--------------------|-------------------|------|-----------------|-------|
+| Success | `#78B517` | `#518203` | `#467102` | `#EBF4DC` | Correct answers, completion |
+| Error | `#FF3B30` | `#DD281E` | `#BB180F` | `#FFEBEA` | Wrong answers, destructive actions |
+| Warning | `#F5AA00` | n/a | `#8F6300` | `#FFF7E5` | Attention needed, pending |
+| Info | `#2457C5` | `#2457C5` | `#2457C5` | `#E6EEFF` | Tips, hints |
 
-### Gradients
+Status is never shown by color alone: always add an icon or a word.
+
+### Gradient
 
 | Name | Value | Usage |
 |------|-------|-------|
-| Primary Gradient | `linear-gradient(135deg, #1E3A5F 0%, #2A5298 100%)` | Hero sections, featured cards |
-| Gold Gradient | `linear-gradient(135deg, #F4A825 0%, #F7C948 100%)` | Premium buttons, highlights |
-| Teal Gradient | `linear-gradient(135deg, #2EC4B6 0%, #3DD6C8 100%)` | Progress bars, badges |
+| Brand Gradient | `linear-gradient(135deg, #0D2459 0%, #173C8F 100%)` | Hero and brand bands only |
 
 ### Dark Mode Palette
 
 | Element | Light Mode | Dark Mode |
 |---------|------------|-----------|
-| Page Background | `#FFFFFF` | `#121820` |
-| Card Background | `#FFFFFF` | `#1A2332` |
-| Section Background | `#F5F5F5` | `#1E2D3D` |
-| Primary Text | `#333333` | `#E8E8E8` |
-| Secondary Text | `#666666` | `#A0AEC0` |
-| Border | `#E0E0E0` | `#2D3748` |
-| Navy Blue (adjusted) | `#1E3A5F` | `#2A5298` |
-| Golden Yellow | `#F4A825` | `#F4A825` |
-| Soft Teal | `#2EC4B6` | `#2EC4B6` |
+| Page Background | `#FFFFFF` | `#0C1322` |
+| Card Background | `#FFFFFF` | `#141D31` |
+| Section Background | `#F3F3F3` | `#1B2740` |
+| Border | `#E6E6E6` | `#2B3A5A` |
+| Primary Text | `#333333` | `#F3F3F3` |
+| Secondary Text | `#5C5C5C` | `#B6C0D4` |
+| Muted Text | `#666666` | `#97A3BA` |
+| Headings | `#0D2459` | `#FFFFFF` |
+| Links | `#2457C5` | `#8FB2FB` |
+| Main Button | `#2457C5` | `#3A6FE0` |
+| Highlight Text | `#8F6300` | `#FFC239` |
+| Success Text | `#467102` | `#A3E835` |
+| Error Text | `#BB180F` | `#FF938D` |
+| Brand Bands | `#0D2459` | `#0A1A40` |
 
 ---
 
@@ -110,14 +133,15 @@
 
 | Level | Size (Desktop) | Size (Mobile) | Weight | Line Height | Usage |
 |-------|---------------|---------------|--------|-------------|-------|
-| H1 | `36px` / `2.25rem` | `28px` / `1.75rem` | 700 | 1.2 | Page titles |
-| H2 | `28px` / `1.75rem` | `22px` / `1.375rem` | 700 | 1.3 | Section headings |
-| H3 | `22px` / `1.375rem` | `18px` / `1.125rem` | 700 | 1.4 | Sub-section headings |
-| H4 | `18px` / `1.125rem` | `16px` / `1rem` | 600 | 1.4 | Card titles |
-| Body Large | `18px` / `1.125rem` | `16px` / `1rem` | 400 | 1.6 | Intro paragraphs |
-| Body | `16px` / `1rem` | `14px` / `0.875rem` | 400 | 1.6 | Default body text |
-| Body Small | `14px` / `0.875rem` | `13px` / `0.8125rem` | 400 | 1.5 | Captions, metadata |
-| Caption | `12px` / `0.75rem` | `12px` / `0.75rem` | 400 | 1.4 | Labels, footnotes |
+| Display | `48px` / `3rem` | `32px` / `2rem` | 700 | 1.5 | Home hero |
+| H1 | `32px` / `2rem` | `24px` / `1.5rem` | 700 | 1.5 | Page titles |
+| H2 | `24px` / `1.5rem` | `20px` / `1.25rem` | 700 | 1.5 | Section headings |
+| H3 | `20px` / `1.25rem` | `18px` / `1.125rem` | 700 | 1.5 | Sub-section headings |
+| H4 | `18px` / `1.125rem` | `16px` / `1rem` | 600 | 1.5 | Card titles |
+| Body Large | `18px` / `1.125rem` | `16px` / `1rem` | 400 | 1.5 | Intro paragraphs |
+| Body | `16px` / `1rem` | `16px` / `1rem` | 400 | 1.5 | Default body text |
+| Body Small | `14px` / `0.875rem` | `14px` / `0.875rem` | 400 | 1.5 | Captions, metadata |
+| Caption | `12px` / `0.75rem` | `12px` / `0.75rem` | 400 | 1.5 | Labels, footnotes |
 
 > [!IMPORTANT]
 > **Minimum font size: `12px`** — Never go below this for accessibility.
@@ -130,9 +154,20 @@
 - Full Logo (text + icon)
 - Icon Only
 
+### Colors
+
+| Part | On white | On Blue 800 or dark |
+|------|----------|---------------------|
+| Icon: E and book | `#2457C5` | Use the white tile version |
+| Icon: N and star | `#F5AA00` | Use the white tile version |
+| Wordmark "Edu" | `#0D2459` | `#FFFFFF` |
+| Wordmark "Nor" | `#2457C5` | `#FFC239` on Blue 800, `#6E9BF5` in dark mode |
+
+App icons are generated by `scripts/generate_pwa_icons.py` from `photo/logo.jpeg`, which still holds the original navy and gold artwork.
+
 ### Rules
 > [!CAUTION]
-> - ❌ Do **not** change logo colors
+> - ❌ Do **not** use logo colors other than the ones above
 > - ❌ Do **not** distort or stretch the logo
 > - ✅ Maintain clear spacing around the logo (minimum padding = logo height × 0.5)
 
@@ -187,12 +222,12 @@ Based on a **4px base unit** for consistent rhythm across all layouts.
 - **Style:** Flat or Soft 3D Minimal
 - **Stroke weight:** 1.5px–2px
 - **Size grid:** `16px`, `20px`, `24px`, `32px`, `48px`
-- **Color:** Use brand colors only — Navy, Gold, Teal, or Gray
+- **Color:** Brand Blue or gray; yellow only for streaks, badges, and stars
 
 ### Illustration Style
 - **Type:** Semi-flat with subtle shadows and depth
 - **Characters:** Friendly, diverse students (kids & teenagers)
-- **Colors:** Stick to brand palette — Navy, Gold, Teal, White
+- **Colors:** Stick to brand palette — Blue, Yellow, White
 - **Backgrounds:** Clean, simple, with soft geometric shapes
 - **Mood:** Warm, encouraging, approachable
 - **Avoid:** Overly complex, realistic, or corporate-looking illustrations
@@ -246,26 +281,26 @@ Based on a **4px base unit** for consistent rhythm across all layouts.
 
 #### Sizes
 
-| Size | Padding | Font Size | Height |
-|------|---------|-----------|--------|
-| Small | `8px 16px` | `14px` | `36px` |
-| Medium (default) | `12px 24px` | `16px` | `44px` |
-| Large | `16px 32px` | `18px` | `52px` |
+| Size | Height | Side Padding | Font Size |
+|------|--------|--------------|-----------|
+| Small | `36px` | `16px` | `14px` |
+| Medium (default) | `40px` | `16px` | `14px` |
+| Large | `48px` | `20px` | `16px` |
 
 #### Variants & States
 
-| Variant | Default | Hover | Active | Disabled |
-|---------|---------|-------|--------|----------|
-| **Primary** | `bg: #F4A825` `text: #1E3A5F` | `bg: #E09620` `shadow: 0 4px 12px rgba(244,168,37,0.3)` | `bg: #D08A1A` `scale: 0.98` | `bg: #F4A825` `opacity: 0.5` `cursor: not-allowed` |
-| **Secondary** | `bg: transparent` `border: 2px solid #1E3A5F` `text: #1E3A5F` | `bg: #1E3A5F` `text: #FFFFFF` | `bg: #162D4A` `text: #FFFFFF` | `opacity: 0.5` `cursor: not-allowed` |
-| **Ghost** | `bg: transparent` `text: #1E3A5F` | `bg: rgba(30,58,95,0.08)` | `bg: rgba(30,58,95,0.12)` | `opacity: 0.5` |
-| **Danger** | `bg: #E74C3C` `text: #FFFFFF` | `bg: #C0392B` | `bg: #A93226` | `opacity: 0.5` |
+| Variant | Default | Hover | Disabled |
+|---------|---------|-------|----------|
+| **Primary** | `bg: #2457C5` `text: #FFFFFF` | 15% darker | `opacity: 0.5` `cursor: not-allowed` |
+| **Outlined** | `border: 1px solid #333333` `text: #333333` | `bg: #333333` `text: #FFFFFF` | `opacity: 0.5` |
+| **Ghost** | `bg: transparent` `text: #2457C5` | `bg: #E6EEFF` | `opacity: 0.5` |
+| **Danger** | `bg: #DD281E` `text: #FFFFFF` | 15% darker | `opacity: 0.5` |
+| **On brand band** | `bg: #FFFFFF` `text: #0D2459` | `bg: #E6EEFF` | `opacity: 0.5` |
 
 #### Button Rules
-- **Border Radius:** `8px`
+- **Border Radius:** fully rounded (`999px`)
 - **Font Weight:** `600`
-- **Transition:** `all 0.2s ease`
-- **Minimum width:** `120px` for primary actions
+- **One filled button per block**; the second action is outlined
 - **Loading state:** Replace text with spinner, keep button width
 
 ---
@@ -274,14 +309,12 @@ Based on a **4px base unit** for consistent rhythm across all layouts.
 
 | Property | Value |
 |----------|-------|
-| Background | `#FFFFFF` (light) / `#1A2332` (dark) |
-| Border Radius | `12px` |
-| Shadow (default) | `0 2px 8px rgba(0, 0, 0, 0.08)` |
-| Shadow (hover) | `0 8px 24px rgba(0, 0, 0, 0.12)` |
-| Padding | `24px` |
-| Border | `1px solid #E0E0E0` (light) / `1px solid #2D3748` (dark) |
-| Transition | `box-shadow 0.3s ease, transform 0.3s ease` |
-| Hover Transform | `translateY(-2px)` |
+| Background | `#FFFFFF` (light) / `#141D31` (dark) |
+| Border Radius | `16px` |
+| Shadow | None at rest; `0 0 12px rgba(0, 0, 0, 0.08)` on hover for clickable cards |
+| Shadow (raised: popups, toasts) | `0 0 20px rgba(0, 0, 0, 0.16)` |
+| Padding | `16px` or `24px` |
+| Border | `1px solid #E6E6E6` (light) / `1px solid #2B3A5A` (dark) |
 
 ---
 
@@ -289,16 +322,15 @@ Based on a **4px base unit** for consistent rhythm across all layouts.
 
 | Property | Value |
 |----------|-------|
-| Height | `44px` |
-| Border | `1.5px solid #E0E0E0` |
-| Border (focus) | `1.5px solid #F4A825` |
+| Height | `48px` |
+| Border | `1px solid #E6E6E6` |
+| Border (focus) | `1px solid #2457C5` |
 | Border Radius | `8px` |
-| Padding | `12px 16px` |
+| Side Padding | `16px` |
 | Font Size | `16px` (prevents zoom on iOS) |
-| Background | `#FFFFFF` (light) / `#1A2332` (dark) |
-| Focus Shadow | `0 0 0 3px rgba(244, 168, 37, 0.15)` |
-| Placeholder Color | `#999999` |
-| Error Border | `1.5px solid #E74C3C` |
+| Background | `#FFFFFF` (light) / `#141D31` (dark) |
+| Focus Shadow | 3px ring of Blue 400 at 45% |
+| Error Border | `1px solid #FF3B30` |
 
 ---
 
@@ -339,9 +371,9 @@ Based on a **4px base unit** for consistent rhythm across all layouts.
 
 | Element | Animation |
 |---------|-----------|
-| Button hover | Scale up `1.02`, add shadow |
+| Button hover | Fill gets 15% darker |
 | Button click | Scale down `0.98` |
-| Card hover | Lift up `translateY(-2px)`, shadow grows |
+| Card hover | Soft shadow appears |
 | Page load | Fade in + slide up `(opacity 0→1, translateY(20px→0))` |
 | Toast notification | Slide in from top + fade in |
 | Progress bar | Width animates with `ease` over `800ms` |
@@ -356,17 +388,20 @@ Based on a **4px base unit** for consistent rhythm across all layouts.
 
 ### Contrast Ratios (WCAG AA)
 
-| Element | Requirement | Status |
-|---------|-------------|--------|
-| Body text (`#333`) on White (`#FFF`) | ≥ 4.5:1 | ✅ 12.63:1 |
-| Navy (`#1E3A5F`) on White (`#FFF`) | ≥ 4.5:1 | ✅ 9.76:1 |
-| White text on Navy (`#1E3A5F`) | ≥ 4.5:1 | ✅ 9.76:1 |
-| Navy text (`#1E3A5F`) on Gold (`#F4A825`) | ≥ 3:1 (large text) | ✅ 3.48:1 |
-| Dark text on Gold buttons | Use `#1E3A5F` not `#FFFFFF` | ✅ |
+| Element | Requirement | Ratio |
+|---------|-------------|-------|
+| Body text (`#333333`) on white | ≥ 4.5:1 | 12.63:1 |
+| Headings (`#0D2459`) on white | ≥ 4.5:1 | 14.85:1 |
+| White on the main button (`#2457C5`) | ≥ 4.5:1 | 6.47:1 |
+| White on the dark-mode button (`#3A6FE0`) | ≥ 4.5:1 | 4.64:1 |
+| Link (`#8FB2FB`) on a dark card (`#141D31`) | ≥ 4.5:1 | 7.94:1 |
+| Highlight text (`#8F6300`) on Yellow 100 | ≥ 4.5:1 | 4.98:1 |
+| Success text (`#467102`) on `#EBF4DC` | ≥ 4.5:1 | 5.11:1 |
+| Error text (`#BB180F`) on `#FFEBEA` | ≥ 4.5:1 | 5.64:1 |
 
 ### General Rules
 - **Minimum touch target:** `44px × 44px` on mobile
-- **Focus indicators:** Visible `2px` outline using `#F4A825` with `3px` offset
+- **Focus indicators:** Visible `2px` outline using `#2457C5` (light) or `#6E9BF5` (dark)
 - **Alt text:** All images must have descriptive alt text (Arabic preferred)
 - **Keyboard navigation:** All interactive elements must be keyboard accessible
 - **Font size minimum:** `12px` — never smaller
@@ -380,8 +415,8 @@ Based on a **4px base unit** for consistent rhythm across all layouts.
 ### Loading States
 - **Skeleton screens** preferred over spinners for content areas
 - **Spinner** used only for actions (button loading, form submitting)
-- Skeleton color: `#E0E0E0` pulsing to `#F5F5F5` (light mode)
-- Skeleton color: `#2D3748` pulsing to `#1A2332` (dark mode)
+- Skeleton color: `#E6E6E6` pulsing to `#F3F3F3` (light mode)
+- Skeleton color: `#2B3A5A` pulsing to `#141D31` (dark mode)
 
 ### Empty States
 - Include a **friendly illustration** matching brand style
@@ -390,7 +425,7 @@ Based on a **4px base unit** for consistent rhythm across all layouts.
 - Tone: Encouraging, not blaming
 
 ### Error States
-- Use **Error Red** (`#E74C3C`) for borders and icons
+- Use **Error Red** (`#FF3B30`) for borders and icons
 - Provide a **clear error message** in simple Arabic
 - Include a **retry action** when possible
 - Never show raw error codes to students

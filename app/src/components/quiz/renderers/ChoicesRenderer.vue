@@ -167,33 +167,34 @@ function onOptionClick(optionId: string) {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
+  min-height: 56px;
+  padding: var(--space-sm) var(--space-md);
   background-color: var(--bg-card);
   border: 2px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   text-align: inherit;
   cursor: pointer;
   transition: all var(--duration-fast) var(--ease-smooth);
 }
 
 .option:hover:not(:disabled) {
-  border-color: var(--color-navy);
-  transform: translateY(-1px);
+  border-color: var(--color-selected-border);
+  background-color: var(--tint-selected);
 }
 
 .option--selected {
-  border-color: var(--color-navy);
-  background-color: rgba(30, 58, 95, 0.04);
+  border-color: var(--color-selected);
+  background-color: var(--tint-brand);
 }
 
 .option--correct {
   border-color: var(--color-success);
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
 }
 
 .option--wrong {
   border-color: var(--color-error);
-  background-color: rgba(231, 76, 60, 0.08);
+  background-color: var(--tint-error);
 }
 
 .option-letter {
@@ -203,24 +204,24 @@ function onOptionClick(optionId: string) {
   align-items: center;
   justify-content: center;
   background-color: var(--bg-section);
-  color: var(--color-navy);
+  color: var(--text-link);
   border-radius: var(--radius-full);
   font-weight: var(--weight-bold);
   flex-shrink: 0;
 }
 
 .option--selected .option-letter {
-  background-color: var(--color-navy);
-  color: var(--color-white);
+  background-color: var(--color-selected);
+  color: var(--color-on-selected);
 }
 
 .option--correct .option-letter {
-  background-color: var(--color-success);
+  background: var(--color-success-strong);
   color: var(--color-white);
 }
 
 .option--wrong .option-letter {
-  background-color: var(--color-error);
+  background: var(--color-error-strong);
   color: var(--color-white);
 }
 
@@ -237,21 +238,21 @@ function onOptionClick(optionId: string) {
 
 .explanation {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border-inline-start: 4px solid;
   margin-top: var(--space-sm);
 }
 
 .explanation--correct {
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
   border-color: var(--color-success);
-  color: var(--color-success);
+  color: var(--text-success);
 }
 
 .explanation--wrong {
-  background-color: rgba(243, 156, 18, 0.08);
+  background-color: var(--tint-warning);
   border-color: var(--color-warning);
-  color: var(--color-warning);
+  color: var(--text-warning);
 }
 
 .explanation-head {

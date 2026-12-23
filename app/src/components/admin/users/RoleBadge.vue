@@ -20,13 +20,9 @@ const config: Record<UserRole, { label: string; icon: string; cls: string }> = {
 </template>
 
 <style scoped>
-.role-badge { display: inline-flex; align-items: center; gap: 4px; padding: 0.2rem 0.6rem; border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 600; }
-.role-student { background: #e8f5e9; color: #2e7d32; }
-.role-admin { background: #fff8e1; color: #f57f17; }
-.role-teacher { background: #e0f7fa; color: #006064; }
-.role-super { background: #e8eaf6; color: #283593; }
-[data-theme="dark"] .role-student { background: #1b5e20; color: #a5d6a7; }
-[data-theme="dark"] .role-admin { background: #4e342e; color: #ffcc80; }
-[data-theme="dark"] .role-teacher { background: #004d40; color: #80cbc4; }
-[data-theme="dark"] .role-super { background: #1a237e; color: #9fa8da; }
+.role-badge { display: inline-flex; align-items: center; gap: var(--space-xxs); padding: var(--space-xxs) var(--space-xs); border-radius: var(--radius-full); font-size: var(--text-caption); font-weight: 600; }
+.role-student { background: var(--tint-success); color: var(--text-success); }
+.role-admin { background: var(--tint-warning); color: var(--text-warning); }
+.role-teacher { background: var(--tint-brand); color: var(--text-link); }
+.role-super { background: var(--tint-brand); color: var(--text-link); }
 </style>

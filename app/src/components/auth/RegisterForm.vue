@@ -5,6 +5,7 @@ import AppButton from '@/components/common/AppButton.vue';
 import AppInput from '@/components/common/AppInput.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import { useAuth } from '@/composables/useAuth';
+import { useAuthRedirect } from '@/composables/useAuthRedirect';
 import { useToast } from '@/composables/useToast';
 import { stageLabel, trackLabel } from '@/config/educationTracks';
 import type { Stage } from '@/types/course';
@@ -21,6 +22,7 @@ const props = defineProps<{
 
 const router = useRouter();
 const { register, user, isLoading, error, clearError } = useAuth();
+const { redirectTarget, keepRedirect } = useAuthRedirect();
 const toast = useToast();
 const settingsStore = useAdminSettingsStore();
 
@@ -143,9 +145,9 @@ async function handleSubmit() {
   if (success) {
     toast.success('تم إنشاء حسابك بنجاح 🎉');
     if (user.value?.role === 'student' && user.value?.onboardingCompleted === false) {
-      router.push('/onboarding');
+      router.push(keepRedirect('/onboarding'));
     } else {
-      router.push('/dashboard');
+      router.push(redirectTarget.value ?? '/dashboard');
     }
   } else if (error.value) {
     toast.error(error.value);
@@ -155,7 +157,7 @@ async function handleSubmit() {
 
 <template>
   <form class="register-form" @submit.prevent="handleSubmit" novalidate>
-    <h2 class="form-title text-navy mb-xs font-ar">إنشاء حساب جديد</h2>
+    <h2 class="form-title text-brand mb-xs font-ar">إنشاء حساب جديد</h2>
     <p class="form-subtitle text-secondary mb-md font-ar">
       أكمل بياناتك لإتمام التسجيل.
     </p>
@@ -224,7 +226,7 @@ async function handleSubmit() {
 
     <p class="form-footer font-ar">
       لديك حساب بالفعل؟
-      <RouterLink to="/login" class="link-accent">سجل الدخول</RouterLink>
+      <RouterLink :to="keepRedirect('/login')" class="link-accent">سجل الدخول</RouterLink>
     </p>
   </form>
 </template>
@@ -248,7 +250,7 @@ async function handleSubmit() {
   line-height: 1.5;
   padding: var(--space-sm) var(--space-md);
   background: var(--bg-section);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 .form-fields {
@@ -270,7 +272,7 @@ async function handleSubmit() {
 }
 
 .toggle-password:hover {
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 
 .form-footer {
@@ -281,13 +283,13 @@ async function handleSubmit() {
 }
 
 .link-accent {
-  color: var(--color-gold);
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
   margin-inline-start: var(--space-xxs);
 }
 
 .link-accent:hover {
-  color: var(--color-gold-dark);
+  color: var(--text-link);
 }
 
 .mb-xs { margin-bottom: var(--space-xs); }

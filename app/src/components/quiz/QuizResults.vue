@@ -167,7 +167,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
 
     <section v-if="weaknessBreakdown.length > 0" class="weakness-section">
       <h3 class="weakness-title font-ar">
-        <AppIcon name="BarChart3" :size="18" color="var(--color-navy)" />
+        <AppIcon name="BarChart3" :size="18" color="var(--text-link)" />
         <span>تحليل الأداء حسب الدرس / الوحدة</span>
       </h3>
       <div class="weakness-list">
@@ -195,7 +195,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
                   row.accuracy < 60
                     ? 'var(--color-error)'
                     : row.accuracy < 80
-                      ? 'var(--color-gold)'
+                      ? 'var(--color-warning)'
                       : 'var(--color-success)'
               }"
             />
@@ -205,14 +205,14 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
     </section>
 
     <div class="actions">
-      <AppButton v-if="wrongCount > 0" variant="danger" @click="$emit('practiceMistakes')">
+      <AppButton v-if="wrongCount > 0" @click="$emit('practiceMistakes')">
         <AppIcon name="RotateCcw" :size="16" />
-        <span style="margin-inline-start: 6px">تدرّب على الأسئلة الخاطئة ({{ wrongCount }})</span>
+        <span>تدرّب على الأسئلة الخاطئة ({{ wrongCount }})</span>
       </AppButton>
       <AppButton variant="secondary" @click="$emit('review')">
         مراجعة الإجابات
       </AppButton>
-      <AppButton @click="$emit('retry')">
+      <AppButton :variant="wrongCount > 0 ? 'secondary' : 'primary'" @click="$emit('retry')">
         إعادة الاختبار
       </AppButton>
     </div>
@@ -227,7 +227,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
   gap: var(--space-xl);
   padding: var(--space-2xl);
   background-color: var(--bg-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   text-align: center;
   box-shadow: var(--shadow-lg);
 }
@@ -239,9 +239,9 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
   justify-content: center;
   gap: var(--space-xs);
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
-  background-color: color-mix(in srgb, var(--color-warning, #f59e0b) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-warning, #f59e0b) 40%, transparent);
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in srgb, var(--color-warning) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
   color: var(--text-primary);
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
@@ -249,7 +249,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
 
 .results-head h2 {
   font-size: var(--text-h2);
-  color: var(--color-navy);
+  color: var(--text-brand);
   margin: var(--space-md) 0 var(--space-xs);
 }
 
@@ -278,7 +278,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
 }
 
 .ring-bg {
-  stroke: var(--color-gray-200);
+  stroke: var(--tint-brand);
 }
 
 .ring-fg {
@@ -297,9 +297,9 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
 }
 
 .ring-percentage {
-  font-size: 3rem;
+  font-size: var(--text-display);
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .ring-label {
@@ -328,7 +328,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
 .stat-value {
   font-size: var(--text-h2);
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .stat-label {
@@ -351,7 +351,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
   gap: var(--space-xs);
   font-size: var(--text-body);
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .weakness-list {
@@ -362,7 +362,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
 
 .weakness-row {
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
   background-color: var(--bg-section);
   display: flex;
@@ -403,7 +403,7 @@ const weaknessBreakdown = computed<WeaknessRow[]>(() => {
 .weakness-bar-track {
   height: 6px;
   border-radius: var(--radius-full);
-  background-color: var(--color-gray-200);
+  background-color: var(--border-color);
   overflow: hidden;
 }
 

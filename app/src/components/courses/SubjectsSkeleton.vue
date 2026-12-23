@@ -58,7 +58,7 @@ import AppSkeleton from '@/components/common/AppSkeleton.vue';
 .subject-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-xl);
   text-align: center;
 }

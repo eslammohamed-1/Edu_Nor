@@ -10,9 +10,13 @@ import {
   activateSubscriptionForUser,
   generateRedeemCode,
   getPaywallConfig,
+  lockUserSubscriptions,
+  payOrderAndActivate,
   paywallConfigSchema,
+  revokeOrderSubscriptions,
   savePaywallConfig,
-  serializePlan
+  serializePlan,
+  TransferRefUsedError
 } from '../../lib/subscriptions.js';
 
 async function actorFromRequest(req: { authUser?: { id: string; role: string } }) {
@@ -331,25 +335,25 @@ export const adminSubscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async 
       include: { plan: true }
     });
     if (!order) return reply.status(404).send({ error: 'طلب الدفع غير موجود' });
-    if (order.status === 'paid') {
+
+    let subscription;
+    try {
+      subscription = await payOrderAndActivate({
+        order,
+        claimable: { status: { in: ['pending', 'failed', 'rejected'] } },
+        data: { reviewedById: req.authUser?.id ?? null }
+      });
+    } catch (err) {
+      if (err instanceof TransferRefUsedError) {
+        return reply
+          .status(409)
+          .send({ error: 'رقم العملية ده متفعّل بيه طلب تاني. راجع التحويل قبل الاعتماد.' });
+      }
+      throw err;
+    }
+    if (!subscription) {
       return reply.status(409).send({ error: 'هذا الطلب مُعتمد ومُفعّل بالفعل' });
     }
-
-    await prisma.paymentOrder.update({
-      where: { id },
-      data: {
-        status: 'paid',
-        reviewedById: req.authUser?.id ?? null,
-        reviewedAt: new Date()
-      }
-    });
-
-    const subscription = await activateSubscriptionForUser({
-      userId: order.userId,
-      plan: order.plan,
-      provider: order.provider,
-      paymentOrderId: order.id
-    });
 
     try {
       await prisma.notification.create({
@@ -388,24 +392,37 @@ export const adminSubscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async 
     });
     if (!order) return reply.status(404).send({ error: 'طلب الدفع غير موجود' });
 
-    await prisma.paymentOrder.update({
-      where: { id },
-      data: {
-        status: 'rejected',
-        notes: parsed.success ? (parsed.data.notes ?? null) : null,
-        reviewedById: req.authUser?.id ?? null,
-        reviewedAt: new Date()
-      }
+    const notes = (parsed.success && parsed.data.notes) || null;
+
+    // رفض طلب اتفعّل قبل كده يلغي اشتراكه في نفس الخطوة
+    const outcome = await prisma.$transaction(async (tx) => {
+      await lockUserSubscriptions(tx, order.userId);
+      const current = await tx.paymentOrder.findUnique({ where: { id }, select: { status: true } });
+      if (!current || current.status === 'rejected' || current.status === 'refunded') return null;
+      await tx.paymentOrder.update({
+        where: { id },
+        data: {
+          status: 'rejected',
+          notes,
+          reviewedById: req.authUser?.id ?? null,
+          reviewedAt: new Date()
+        }
+      });
+      const revoked = current.status === 'paid' ? await revokeOrderSubscriptions(tx, id) : 0;
+      return { wasPaid: current.status === 'paid', revoked };
     });
+    if (!outcome) return reply.status(409).send({ error: 'هذا الطلب مرفوض بالفعل' });
 
     try {
       await prisma.notification.create({
         data: {
           userId: order.userId,
-          title: 'تعذّر اعتماد طلب الاشتراك',
+          title: outcome.wasPaid ? 'تم إلغاء اشتراكك' : 'تعذّر اعتماد طلب الاشتراك',
           body:
-            (parsed.success && parsed.data.notes) ||
-            `يرجى مراجعة بيانات التحويل لباقة «${order.plan.name}» أو التواصل مع الدعم.`,
+            notes ||
+            (outcome.wasPaid
+              ? `أُلغي تفعيل باقة «${order.plan.name}» بعد مراجعة الدفع. تواصل مع الدعم لو عندك استفسار.`
+              : `يرجى مراجعة بيانات التحويل لباقة «${order.plan.name}» أو التواصل مع الدعم.`),
           kind: 'warning',
           href: '/pricing'
         }
@@ -415,12 +432,15 @@ export const adminSubscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async 
     }
 
     const actor = await actorFromRequest(req);
-    await writeAuditLog(req, 'subscriptions.order.reject', actor, {
-      type: 'payment_order',
-      id: order.id
-    });
+    await writeAuditLog(
+      req,
+      outcome.wasPaid ? 'subscriptions.order.revoke' : 'subscriptions.order.reject',
+      actor,
+      { type: 'payment_order', id: order.id },
+      { revokedSubscriptions: outcome.revoked }
+    );
 
-    return reply.send({ ok: true });
+    return reply.send({ ok: true, subscriptionRevoked: outcome.revoked > 0 });
   });
 
   app.post('/grant', async (req, reply) => {
@@ -434,11 +454,14 @@ export const adminSubscriptionsRoutes: FastifyPluginAsync<{ env: Env }> = async 
     if (!targetUser) return reply.status(404).send({ error: 'المستخدم غير موجود' });
     if (!plan) return reply.status(404).send({ error: 'الباقة غير موجودة' });
 
-    const sub = await activateSubscriptionForUser({
-      userId: targetUser.id,
-      plan,
-      provider: 'manual',
-      durationDaysOverride: parsed.data.durationDays
+    const sub = await prisma.$transaction(async (tx) => {
+      await lockUserSubscriptions(tx, targetUser.id);
+      return activateSubscriptionForUser(tx, {
+        userId: targetUser.id,
+        plan,
+        provider: 'manual',
+        durationDaysOverride: parsed.data.durationDays
+      });
     });
 
     const actor = await actorFromRequest(req);

@@ -41,7 +41,7 @@ const showMaintenance = computed(() => maintenanceMode.value && !isSuperAdmin.va
   <!-- Maintenance mode overlay for non-super-admins -->
   <div v-if="showMaintenance" class="maintenance-overlay">
     <div class="maintenance-card">
-      <AppIcon name="Wrench" :size="56" color="var(--color-gold)" />
+      <AppIcon name="Wrench" :size="56" color="var(--text-link)" />
       <h1 class="font-ar">المنصة قيد الصيانة</h1>
       <p class="font-ar">نعمل على تحسين منصتنا. سنعود قريباً إن شاء الله 🚀</p>
     </div>

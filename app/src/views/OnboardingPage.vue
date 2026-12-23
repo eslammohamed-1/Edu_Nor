@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuth } from '@/composables/useAuth';
+import { useAuthRedirect } from '@/composables/useAuthRedirect';
 import { useCurriculumStore } from '@/stores/curriculum';
 import { stageLabel, trackLabel } from '@/config/educationTracks';
 import { patchOnboardingComplete } from '@/services/studentStatsService';
@@ -11,6 +12,7 @@ import AppIcon from '@/components/common/AppIcon.vue';
 const step = ref(1);
 const router = useRouter();
 const { user, patchSessionUser } = useAuth();
+const { redirectTarget } = useAuthRedirect();
 const curriculum = useCurriculumStore();
 
 const summary = computed(() => {
@@ -61,7 +63,7 @@ const err = ref('');
 
 async function finish() {
   err.value = '';
-  if (selected.value.length < 1) {
+  if (selected.value.length < 1 && subjects.value.length > 0) {
     err.value = 'اختر مادة واحدة على الأقل';
     return;
   }
@@ -74,7 +76,7 @@ async function finish() {
       secondaryTrack: user.value?.secondaryTrack
     });
     patchSessionUser(nextUser);
-    await router.push('/dashboard');
+    await router.push(redirectTarget.value ?? '/dashboard');
   } catch (e) {
     err.value = e instanceof Error ? e.message : 'تعذّر الحفظ';
   } finally {
@@ -114,10 +116,10 @@ async function skipOnboarding() {
         <h1 class="font-ar">مرحباً {{ user?.name }}</h1>
         <p class="lead font-ar text-secondary">لنركّز تجربتك على ما يناسبك.</p>
         <div class="card-summary font-ar">
-          <AppIcon name="GraduationCap" :size="32" color="var(--color-gold)" />
+          <AppIcon name="GraduationCap" :size="32" color="var(--logo-accent)" />
           <p>{{ summary }}</p>
         </div>
-        <AppButton @click="step = 2">التالي</AppButton>
+        <AppButton @click="step = subjects.length ? 2 : 3">التالي</AppButton>
         <AppButton variant="ghost" class="skip-link" @click="skipOnboarding">تخطي</AppButton>
       </section>
 
@@ -169,14 +171,14 @@ async function skipOnboarding() {
 
 <style scoped>
 .onboarding-page {
-  padding: var(--space-3xl) var(--space-md);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 720px;
 }
 
 .panel {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-2xl);
   box-shadow: var(--shadow-lg);
 }
@@ -191,7 +193,7 @@ async function skipOnboarding() {
 }
 
 .steps span.active {
-  color: var(--color-gold);
+  color: var(--text-link);
   font-weight: var(--weight-bold);
 }
 
@@ -210,7 +212,7 @@ async function skipOnboarding() {
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-lg);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--bg-section);
   margin-bottom: var(--space-xl);
 }
@@ -232,9 +234,9 @@ async function skipOnboarding() {
 }
 
 .subj-chip--on {
-  border-color: var(--color-gold);
-  background: rgba(244, 168, 37, 0.12);
-  color: var(--color-navy);
+  border-color: var(--color-selected-border);
+  background: var(--tint-selected);
+  color: var(--text-link);
 }
 
 .row-btns {
@@ -245,12 +247,12 @@ async function skipOnboarding() {
 }
 
 .err {
-  color: var(--color-error);
+  color: var(--text-error);
   margin-top: var(--space-md);
 }
 
 .tour-text {
-  font-size: 1.05rem;
+  font-size: var(--text-body);
   line-height: 1.7;
   margin: var(--space-lg) 0;
 }
@@ -269,7 +271,7 @@ async function skipOnboarding() {
 }
 
 .dot--on {
-  background: var(--color-gold);
+  background: var(--color-action);
 }
 
 .skip-link {

@@ -2,7 +2,6 @@ import 'dotenv/config';
 import { PrismaClient, type Role } from '@prisma/client';
 import { hashPassword } from '../src/lib/password.js';
 import { bootstrapCatalogFromFixturesIfEmpty } from '../src/lib/catalog-content.js';
-import { bootstrapQuizzesSnapshotIfEmpty } from '../src/lib/quiz-content.js';
 
 const prisma = new PrismaClient();
 
@@ -103,24 +102,8 @@ async function main() {
     console.log('Created super admin:', email);
   }
 
-  const demoAdmin = 'admin@edunor.local';
-  if (!(await prisma.user.findUnique({ where: { email: demoAdmin } }))) {
-    await prisma.user.create({
-      data: {
-        email: demoAdmin,
-        name: 'أحمد المدير',
-        passwordHash: await hashPassword('AdminDemo2026!'),
-        role: 'admin',
-        permissionsJson: JSON.stringify(['content:read', 'content:write'])
-      }
-    });
-    console.log('Created demo admin:', demoAdmin, '/ AdminDemo2026!');
-  }
-
   const bootedCatalog = await bootstrapCatalogFromFixturesIfEmpty();
   if (bootedCatalog) console.log('Seeded relational catalog + admin content snapshot from fixtures.');
-  const bootedQuizzes = await bootstrapQuizzesSnapshotIfEmpty();
-  if (bootedQuizzes) console.log('Seeded quizzes snapshot from generated/quizzes.snapshot.json.');
 }
 
 main()

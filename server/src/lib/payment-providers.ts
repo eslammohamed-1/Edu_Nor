@@ -9,6 +9,11 @@ export function isPaymobConfigured(env: Env): boolean {
   );
 }
 
+/** المبلغ بالقرش كما يُسجَّل لدى Paymob، ويُقارَن به ما يصل في الـ webhook. */
+export function paymobAmountCents(amountEgp: number): number {
+  return Math.max(100, Math.round(amountEgp * 100));
+}
+
 export type PaymobCheckoutResult =
   | { configured: false; message: string }
   | { configured: true; providerOrderId: string; paymentUrl: string };
@@ -33,7 +38,7 @@ export async function createPaymobCheckout(
   const apiKey = env.PAYMOB_API_KEY!.trim();
   const integrationId = Number(env.PAYMOB_INTEGRATION_ID!.trim());
   const iframeId = env.PAYMOB_IFRAME_ID!.trim();
-  const amountCents = Math.max(100, Math.round(params.amountEgp * 100));
+  const amountCents = paymobAmountCents(params.amountEgp);
 
   // Step 1: Authenticate
   const authRes = await fetch('https://accept.paymob.com/api/auth/tokens', {

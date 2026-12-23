@@ -4,7 +4,7 @@ import { prisma } from '../../db.js';
 import { toPublicUser } from '../../lib/user-mapper.js';
 
 const patchBodySchema = z.object({
-  favoriteSubjectIds: z.array(z.string().min(1)).min(1).max(3),
+  favoriteSubjectIds: z.array(z.string().min(1)).max(3),
   stage: z.enum(['primary', 'prep', 'secondary']).optional(),
   grade: z.string().min(1).optional(),
   secondaryTrack: z

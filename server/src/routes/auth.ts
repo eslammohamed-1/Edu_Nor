@@ -20,8 +20,6 @@ import {
 } from '../lib/twoFactor.js';
 import {
   hashRefreshToken,
-  randomRefreshToken,
-  signAccessToken,
   signTwoFactorPendingToken,
   verifyAccessToken,
   verifyTwoFactorPendingToken
@@ -29,11 +27,8 @@ import {
 import { toPublicUser } from '../lib/user-mapper.js';
 import { appendLearnerExportCsv } from '../lib/learnersCsv.js';
 import type { Env } from '../env.js';
-import {
-  clearRefreshCookie,
-  readRefreshCookie,
-  setRefreshCookie
-} from '../lib/refreshCookie.js';
+import { clearRefreshCookie, readRefreshCookie } from '../lib/refreshCookie.js';
+import { revokeUserSessions, rotateSession, startSession } from '../lib/session.js';
 import {
   authSessionResponse,
   errorSchema,
@@ -59,32 +54,6 @@ const registerSchema = z.object({
 });
 
 export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env }) => {
-  async function issueTokens(
-    userId: string,
-    role: import('@prisma/client').Role,
-    req?: FastifyRequest
-  ) {
-    const accessToken = signAccessToken(
-      { sub: userId, role },
-      env.JWT_SECRET,
-      env.JWT_ACCESS_EXPIRES_SEC
-    );
-    const plainRefresh = randomRefreshToken();
-    const tokenHash = hashRefreshToken(plainRefresh);
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + env.JWT_REFRESH_EXPIRES_DAYS);
-    await prisma.refreshToken.create({
-      data: {
-        tokenHash,
-        userId,
-        expiresAt,
-        ip: req?.ip ?? null,
-        userAgent: req?.headers['user-agent'] ?? null
-      }
-    });
-    return { accessToken, refreshToken: plainRefresh };
-  }
-
   function requireSuperAdmin(req: FastifyRequest, reply: import('fastify').FastifyReply) {
     if (!req.authUser || req.authUser.role !== 'super_admin') {
       void reply.status(403).send({ error: 'للمسؤول الأعلى فقط' });
@@ -167,8 +136,7 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
         return reply.status(401).send({ error: 'البريد أو كلمة المرور غير صحيحة' });
       }
 
-      await clearLoginFailures(email);
-
+      // مع التحقق الثنائي لا يُصفَّر العدّاد إلا بعد الرمز، وإلا أمكن تخمين الرمز بلا حد
       if (user.twoFactor?.enabled && user.role === 'super_admin') {
         const twoFactorTicket = signTwoFactorPendingToken(user.id, env.JWT_SECRET);
         return reply.send({
@@ -177,11 +145,11 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
         });
       }
 
-      const tokens = await issueTokens(user.id, user.role, req);
-      setRefreshCookie(reply, tokens.refreshToken, env.JWT_REFRESH_EXPIRES_DAYS, env.COOKIE_SECURE);
+      await clearLoginFailures(email);
+      const accessToken = await startSession(env, req, reply, user);
       return reply.send({
         user: toPublicUser(user),
-        accessToken: tokens.accessToken
+        accessToken
       });
     }
   );
@@ -250,20 +218,26 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
       return reply.status(400).send({ error: pol.errors[0] ?? 'كلمة مرور ضعيفة', details: pol.errors });
     }
     const passwordHash = await hashPassword(parsed.data.password);
-    await prisma.$transaction(async (tx) => {
+    const changed = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: row.id, usedAt: null },
+        data: { usedAt: new Date() }
+      });
+      if (claimed.count !== 1) return false;
       await tx.user.update({
         where: { id: row.userId },
         data: { passwordHash }
       });
-      await tx.passwordResetToken.update({
-        where: { id: row.id },
-        data: { usedAt: new Date() }
-      });
+      await revokeUserSessions(tx, row.userId);
+      return true;
     });
+    if (!changed) return reply.status(400).send({ error: 'الرابط منتهٍ أو غير صالح' });
     return reply.send({ ok: true });
   });
 
-  app.post('/2fa/verify', async (req, reply) => {
+  app.post('/2fa/verify', {
+    config: { rateLimit: { max: 10, timeWindow: '1 minute' } }
+  }, async (req, reply) => {
     const schema = z.object({
       twoFactorTicket: z.string().min(20),
       code: z.string().min(4).max(32).optional(),
@@ -286,8 +260,15 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
       where: { id: userId },
       include: { twoFactor: true }
     });
-    if (!user || !user.twoFactor?.enabled) {
+    if (!user || user.banned || !user.twoFactor?.enabled) {
       return reply.status(400).send({ error: 'لم يُفعّل التحقق الثنائي لهذا الحساب' });
+    }
+    const lockedUntil = await isAccountLocked(user.email);
+    if (lockedUntil) {
+      return reply.status(423).send({
+        error: 'تم قفل المحاولة مؤقتاً بعد محاولات متعددة',
+        lockedUntil: lockedUntil.toISOString()
+      });
     }
 
     let ok = false;
@@ -297,25 +278,27 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
         user.twoFactor.recoveryHashesJson
       );
       if (cons.ok) {
-        ok = true;
-        await prisma.userTwoFactor.update({
-          where: { userId: user.id },
+        // الشرط على القيمة القديمة يمنع استخدام نفس رمز الاسترداد مرتين في نفس اللحظة
+        const used = await prisma.userTwoFactor.updateMany({
+          where: { userId: user.id, recoveryHashesJson: user.twoFactor.recoveryHashesJson },
           data: { recoveryHashesJson: cons.nextJson }
         });
+        ok = used.count === 1;
       }
     } else if (parsed.data.code) {
       ok = validateTotp(user.twoFactor.secret, user.email, parsed.data.code);
     }
 
     if (!ok) {
+      await recordLoginFailure(user.email, req.ip ?? null);
       return reply.status(401).send({ error: 'رمز غير صحيح' });
     }
+    await clearLoginFailures(user.email);
 
-    const tokens = await issueTokens(user.id, user.role, req);
-    setRefreshCookie(reply, tokens.refreshToken, env.JWT_REFRESH_EXPIRES_DAYS, env.COOKIE_SECURE);
+    const accessToken = await startSession(env, req, reply, user);
     return reply.send({
       user: toPublicUser(user),
-      accessToken: tokens.accessToken
+      accessToken
     });
   });
 
@@ -339,8 +322,17 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
 
   app.post('/2fa/setup', async (req, reply) => {
     if (!requireSuperAdmin(req, reply)) return;
-    const user = await prisma.user.findUnique({ where: { id: req.authUser!.id } });
+    const user = await prisma.user.findUnique({
+      where: { id: req.authUser!.id },
+      include: { twoFactor: true }
+    });
     if (!user) return reply.status(401).send({ error: 'غير مصرح' });
+    // إعادة الإعداد توقف الحماية الحالية، فلازم تمر على الإيقاف بكلمة المرور
+    if (user.twoFactor?.enabled) {
+      return reply
+        .status(409)
+        .send({ error: 'التحقق الثنائي مُفعّل بالفعل. أوقفه بكلمة المرور أولاً لإعادة إعداده.' });
+    }
 
     const secret = newTwofaSecretBase32();
     await prisma.userTwoFactor.upsert({
@@ -389,7 +381,9 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
     });
   });
 
-  app.post('/2fa/disable', async (req, reply) => {
+  app.post('/2fa/disable', {
+    config: { rateLimit: { max: 5, timeWindow: '15 minutes' } }
+  }, async (req, reply) => {
     if (!requireSuperAdmin(req, reply)) return;
     const parsed = z.object({ password: z.string().min(1) }).safeParse(req.body);
     if (!parsed.success) return reply.status(400).send({ error: 'كلمة المرور مطلوبة' });
@@ -503,11 +497,10 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
       });
 
       appendLearnerExportCsv(env.CSV_DATA_DIR, user);
-      const tokens = await issueTokens(user.id, user.role, req);
-      setRefreshCookie(reply, tokens.refreshToken, env.JWT_REFRESH_EXPIRES_DAYS, env.COOKIE_SECURE);
+      const accessToken = await startSession(env, req, reply, user);
       return reply.status(201).send({
         user: toPublicUser(user),
-        accessToken: tokens.accessToken
+        accessToken
       });
     }
   );
@@ -588,12 +581,13 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
       if (row.user.banned) {
         return reply.status(403).send({ error: 'حساب محظور' });
       }
-      await prisma.refreshToken.delete({ where: { id: row.id } });
-      const tokens = await issueTokens(row.user.id, row.user.role, req);
-      setRefreshCookie(reply, tokens.refreshToken, env.JWT_REFRESH_EXPIRES_DAYS, env.COOKIE_SECURE);
+      const accessToken = await rotateSession(env, req, reply, row.user, row);
+      if (!accessToken) {
+        return reply.status(401).send({ error: 'جلسة منتهية' });
+      }
       return reply.send({
         user: toPublicUser(row.user),
-        accessToken: tokens.accessToken
+        accessToken
       });
     }
   );

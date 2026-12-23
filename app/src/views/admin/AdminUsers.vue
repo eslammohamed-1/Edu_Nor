@@ -233,24 +233,24 @@ function formatDate(iso: string): string {
 .admin-users { display: flex; flex-direction: column; gap: var(--space-lg); }
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-md); }
 .page-header h2 { font-size: var(--text-h2); color: var(--text-primary); }
-.page-sub { color: var(--text-muted); font-size: 0.875rem; margin-top: 4px; }
+.page-sub { color: var(--text-muted); font-size: var(--text-body-sm); margin-top: var(--space-xxs); }
 .header-actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
 
-.table-card { background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border-color); overflow: hidden; }
+.table-card { background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden; }
 
-.btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: none; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all var(--duration-fast); }
-.btn-primary { background: var(--color-navy); color: #fff; }
-.btn-primary:hover { background: var(--color-navy-light); }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: var(--space-xs) 20px; border-radius: var(--radius-full); border: none; cursor: pointer; font-size: var(--text-body-sm); font-weight: 600; transition: all var(--duration-fast); }
+.btn-primary { background: var(--color-action); color: var(--color-on-action); }
+.btn-primary:hover { background: var(--color-action-hover); }
 .btn-outline { background: none; border: 1.5px solid var(--border-color); color: var(--text-secondary); }
-.btn-outline:hover { border-color: var(--color-navy); color: var(--color-navy); }
+.btn-outline:hover { border-color: var(--color-selected); color: var(--text-link); }
 
-.user-cell { display: flex; align-items: center; gap: 0.5rem; }
-.mini-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--gradient-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; flex-shrink: 0; }
-.text-sm { font-size: 0.8125rem; }
-.text-muted { color: var(--text-muted); font-size: 0.8125rem; }
+.user-cell { display: flex; align-items: center; gap: var(--space-xs); }
+.mini-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--gradient-brand); color: var(--color-on-action); display: flex; align-items: center; justify-content: center; font-size: var(--text-caption); font-weight: 700; flex-shrink: 0; }
+.text-sm { font-size: var(--text-caption); }
+.text-muted { color: var(--text-muted); font-size: var(--text-caption); }
 
-.action-btns { display: flex; gap: 0.25rem; justify-content: center; }
-.action-btn { width: 28px; height: 28px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: none; cursor: pointer; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; transition: all var(--duration-fast); }
-.action-btn:hover { background: var(--bg-section); color: var(--text-primary); border-color: var(--color-navy); }
-.action-btn--danger:hover { border-color: var(--color-error); color: var(--color-error); }
+.action-btns { display: flex; gap: var(--space-xxs); justify-content: center; }
+.action-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: none; cursor: pointer; color: var(--text-secondary); display: flex; align-items: center; justify-content: center; transition: all var(--duration-fast); }
+.action-btn:hover { background: var(--bg-section); color: var(--text-primary); border-color: var(--color-selected); }
+.action-btn--danger:hover { border-color: var(--color-error); color: var(--text-error); }
 </style>

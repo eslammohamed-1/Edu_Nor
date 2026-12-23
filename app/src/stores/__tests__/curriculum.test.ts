@@ -231,4 +231,92 @@ describe('curriculum store', () => {
     expect(localStorage.getItem('edunor_catalog_cache')).toBeNull();
     expect(localStorage.getItem('edunor_catalog_cache_time')).toBeNull();
   });
+
+  describe('with a server: only content that has questions is shown', () => {
+    const G1 = 'الصف الأول الابتدائي';
+    const G2 = 'الصف الثاني الابتدائي';
+    const lesson = (id: string, questionCount: number, extra = {}) => ({
+      id, subjectId: 'arabic', chapterId: `ch-${id}`, title: id, description: '', duration: 10,
+      type: 'reading', content: '', order: 1, sessionType: 'Regular', sections: [], questionCount, ...extra
+    });
+    const subject = (id: string, questionCount: number, lessons: unknown[] = []) => ({
+      id, termId: '', name: id, slug: id, icon: 'BookOpen', color: '#000', order: 1, questionCount, units: [], lessons
+    });
+    const term = (id: string, order: number, subjects: unknown[]) => ({
+      id, gradeId: '', name: id, order, subjects
+    });
+
+    async function load(response: () => Promise<unknown>) {
+      setActivePinia(createPinia());
+      vi.spyOn(httpClient, 'getApiBase').mockReturnValue('http://localhost:3001');
+      vi.stubGlobal('fetch', vi.fn(response));
+      const store = useCurriculumStore();
+      await store.hydrateFromApi();
+      return store;
+    }
+
+    const catalog = async () => ({
+      ok: true,
+      json: async () => ({
+        config: { activeGrades: [], questionBankOnlyMode: true },
+        questionCounts: { total: 0, bySubject: {}, byChapter: {}, byLesson: {} },
+        stages: [
+          {
+            id: 's1', name: 'ابتدائي', slug: 'primary', order: 1,
+            grades: [
+              {
+                id: 'g1', stageId: 's1', name: G1, order: 1,
+                terms: [
+                  term('g1t1', 1, [
+                    subject('arabic', 3, [lesson('a1', 3), lesson('a2', 0)]),
+                    subject('math', 0, [lesson('m1', 0)])
+                  ]),
+                  term('g1t2', 2, [
+                    subject('arabic', 2, [lesson('a3', 2)]),
+                    subject('science', 0, [lesson('c1', 0, { hasQuiz: true })])
+                  ])
+                ]
+              },
+              {
+                id: 'g2', stageId: 's1', name: G2, order: 2,
+                terms: [term('g2t1', 1, [subject('arabic', 0, [lesson('b1', 0)])])]
+              }
+            ]
+          },
+          { id: 's2', name: 'إعدادي', slug: 'prep', order: 2, grades: [] }
+        ]
+      })
+    });
+
+    it('hides empty lessons, subjects, grades and stages but keeps them for the admin', async () => {
+      const c = await load(catalog);
+      expect(c.visibleStages.map((s) => s.slug)).toEqual(['primary']);
+      expect(c.visibleStages[0]!.grades.map((g) => g.id)).toEqual(['g1']);
+      const mine = c.subjectsForUser(studentUser());
+      expect(mine.map((s) => s.id)).toEqual(['arabic', 'science']);
+      expect(mine[0]).toMatchObject({ questionCount: 5 });
+      expect(mine[0]!.lessons.map((l) => l.id)).toEqual(['a1', 'a3']);
+      expect(c.siblingLessons('a2').map((l) => l.id)).toEqual(['a1', 'a2']);
+      expect(c.stages).toHaveLength(2);
+      expect(c.findSubjectById('math')).toBeTruthy();
+    });
+
+    it("opens a shared subject in the student's own grade, not another one", async () => {
+      const c = await load(catalog);
+      const find = (where: Parameters<typeof c.findVisibleSubject>[1]) =>
+        c.findVisibleSubject('arabic', where)?.lessons.map((l) => l.id);
+      expect(find({ user: studentUser() })).toEqual(['a1', 'a3']);
+      expect(find({ termId: 'g1t2' })).toEqual(['a3']);
+      expect(find({ gradeId: 'g1' })).toEqual(['a1', 'a3']);
+      expect(find({ user: studentUser({ grade: G2 }) })).toBeUndefined();
+      expect(c.practiceSubjects(studentUser({ grade: G2 }))).toEqual([]);
+    });
+
+    it('shows nothing, not the sample catalogue, when loading fails', async () => {
+      const c = await load(() => Promise.reject(new Error('offline')));
+      expect(c.stages).toEqual([]);
+      expect(c.loadFailed).toBe(true);
+      expect(c.isLoading).toBe(false);
+    });
+  });
 });

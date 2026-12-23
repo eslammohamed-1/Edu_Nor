@@ -33,10 +33,11 @@ import { certVerifyRoutes } from './routes/cert-verify.js';
 import { reconcileAllUserStreaks } from './lib/gamification.js';
 import { recordHttpMutationAudit } from './lib/audit.js';
 import { registerStaticSpa } from './lib/static-spa.js';
+import { trustProxyHops } from './lib/trust-proxy.js';
 
 const env = loadEnv();
 
-const app = Fastify({ logger: true });
+const app = Fastify({ logger: true, trustProxy: trustProxyHops(env.TRUST_PROXY_HOPS) });
 
 await app.register(cookie);
 
@@ -167,7 +168,7 @@ await app.register(meStatsRoutes, { prefix: '/api/v1' });
 await app.register(meOnboardingRoutes, { prefix: '/api/v1' });
 await app.register(meNotificationsRoutes, { prefix: '/api/v1', env });
 await app.register(meNotesRoutes, { prefix: '/api/v1' });
-await app.register(meProfileRoutes, { prefix: '/api/v1' });
+await app.register(meProfileRoutes, { prefix: '/api/v1', env });
 await app.register(meQuizHistoryRoutes, { prefix: '/api/v1' });
 await app.register(certVerifyRoutes, { prefix: '/api/v1' });
 await app.register(subscriptionsRoutes, { prefix: '/api/v1', env });

@@ -7,23 +7,13 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="إديو نور — منصة بنك الأسئلة والتدريب الذكي والاختبارات الإلكترونية للطلاب." />
-    <meta name="theme-color" content="#1E3A5F" />
+    <meta name="theme-color" content="#2457C5" />
     <meta property="og:title" content="إديو نور — منصتك التعليمية الذكية" />
     <meta property="og:description" content="تدرّب بذكاء، راجع أخطاءك، وتابع تقدمك في بنك الأسئلة." />
     <meta property="og:type" content="website" />
     <title>إديو نور — منصة تعليمية</title>
-    <script>
-      // Decode SPA GitHub Pages redirect (rafrex technique)
-      (function () {
-        var l = window.location;
-        if (l.search[1] === '/') {
-          var decoded = l.search.slice(1).split('&').map(function (s) {
-            return s.replace(/~and~/g, '&');
-          }).join('?');
-          window.history.replaceState(null, '', l.pathname.slice(0, -1) + decoded + l.hash);
-        }
-      })();
-    </script>
+    <!-- ملف منفصل لأن الـ CSP يمنع السكريبت المكتوب داخل الصفحة -->
+    <script src="/spa-redirect.js"></script>
   </head>
   <body>
     <div id="app"></div>

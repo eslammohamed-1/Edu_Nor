@@ -75,12 +75,12 @@ async function submit() {
   <main class="page">
     <section class="panel">
       <RouterLink to="/login" class="brand-link font-ar">
-        <AppIcon name="GraduationCap" :size="32" color="var(--color-gold)" />
+        <AppIcon name="GraduationCap" :size="32" color="var(--logo-accent)" />
         <span>إديو نور</span>
       </RouterLink>
 
       <div class="card">
-        <h1 class="font-ar text-navy">كلمة مرور جديدة</h1>
+        <h1 class="font-ar text-brand">كلمة مرور جديدة</h1>
         <p v-if="!token" class="text-secondary font-ar">رابط غير صالح أو منتهٍ. اطلب رابطاً جديداً من «نسيت كلمة المرور».</p>
 
         <form v-else class="form" @submit.prevent="submit">
@@ -121,14 +121,14 @@ async function submit() {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  color: var(--color-navy);
+  color: var(--logo-main);
   font-weight: var(--weight-bold);
   margin-bottom: var(--space-lg);
 }
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   padding: var(--space-xl);
 }
 .form {

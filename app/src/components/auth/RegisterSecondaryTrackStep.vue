@@ -42,10 +42,10 @@ defineEmits<{
   padding: 0;
 }
 .back-btn:hover {
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 .prompt {
-  color: var(--color-navy);
+  color: var(--text-brand);
   font-size: var(--text-h3);
   font-weight: var(--weight-bold);
   margin-bottom: var(--space-lg);
@@ -64,7 +64,7 @@ defineEmits<{
   min-height: 56px;
   padding: var(--space-md) var(--space-lg);
   border: 1.5px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   color: var(--text-primary);
   font-size: var(--text-body);
@@ -74,7 +74,9 @@ defineEmits<{
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .choice-btn:hover {
-  border-color: var(--color-gold);
+  border-color: var(--color-selected-border);
   box-shadow: var(--shadow-md);
 }
+
+.back-btn { min-height: 32px; }
 </style>

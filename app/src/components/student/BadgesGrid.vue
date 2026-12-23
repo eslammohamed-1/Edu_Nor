@@ -42,7 +42,7 @@ const grid = computed(() =>
 <template>
   <div class="badges-grid-wrap">
     <h3 class="heading font-ar">
-      <AppIcon name="Award" :size="22" color="var(--color-gold)" />
+      <AppIcon name="Award" :size="22" color="var(--color-highlight)" />
       الشارات
     </h3>
     <p v-if="loading" class="muted font-ar">جاري التحميل…</p>
@@ -58,7 +58,7 @@ const grid = computed(() =>
           <AppIcon
             :name="b.unlocked ? 'Award' : 'Lock'"
             :size="24"
-            :color="b.unlocked ? 'var(--color-gold)' : 'var(--text-muted)'"
+            :color="b.unlocked ? 'var(--color-highlight)' : 'var(--text-muted)'"
           />
         </div>
         <span class="badge-label font-ar">{{ b.label }}</span>
@@ -70,7 +70,7 @@ const grid = computed(() =>
 <style scoped>
 .badges-grid-wrap {
   padding: var(--space-lg);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
 }
@@ -80,7 +80,7 @@ const grid = computed(() =>
   align-items: center;
   gap: var(--space-sm);
   margin: 0 0 var(--space-md);
-  font-size: 1.1rem;
+  font-size: var(--text-h4);
   color: var(--text-primary);
 }
 
@@ -101,7 +101,7 @@ const grid = computed(() =>
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--bg-section);
   border: 1px solid var(--border-color);
   text-align: center;
@@ -116,7 +116,7 @@ const grid = computed(() =>
   width: 48px;
   height: 48px;
   border-radius: var(--radius-full);
-  background: rgba(244, 168, 37, 0.1);
+  background: var(--tint-highlight);
   display: flex;
   align-items: center;
   justify-content: center;

@@ -29,10 +29,10 @@ export async function fetchPublicCatalog(): Promise<CatalogPayload | null> {
 }
 
 /** الكتالوج الخفيف للصفوف المفعّلة مع أعداد الأسئلة في كل مادة ووحدة ودرس. */
-export async function fetchActiveCatalog(params?: {
-  stage?: string;
-  grade?: string;
-}): Promise<ActiveCatalogPayload | null> {
+export async function fetchActiveCatalog(
+  params?: { stage?: string; grade?: string },
+  options?: { fresh?: boolean }
+): Promise<ActiveCatalogPayload | null> {
   const base = getApiBase();
   if (!base) return null;
   try {
@@ -41,7 +41,8 @@ export async function fetchActiveCatalog(params?: {
     if (params?.grade) qs.set('grade', params.grade);
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     const res = await fetch(`${base}/api/v1/catalog/active${suffix}`, {
-      headers: { Accept: 'application/json' }
+      headers: { Accept: 'application/json' },
+      ...(options?.fresh ? { cache: 'reload' as const } : {})
     });
     if (!res.ok) return null;
     return (await res.json()) as ActiveCatalogPayload;

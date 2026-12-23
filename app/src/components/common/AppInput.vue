@@ -63,7 +63,7 @@ const hasError = computed(() => !!props.error);
 .app-input-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xxs);
+  gap: var(--space-xs);
   width: 100%;
 }
 
@@ -74,7 +74,7 @@ const hasError = computed(() => !!props.error);
 }
 
 .required-star {
-  color: var(--color-error);
+  color: var(--text-error);
   margin-inline-start: 2px;
 }
 
@@ -84,23 +84,23 @@ const hasError = computed(() => !!props.error);
 
 .input-field {
   width: 100%;
-  height: 44px;
+  height: 48px;
   padding: 0 var(--space-md);
   background-color: var(--bg-input);
-  border: 1.5px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
   font-size: var(--text-body);
   color: var(--text-primary);
   outline: none;
 }
 
 .input-field:focus {
-  border-color: var(--color-gold);
-  box-shadow: 0 0 0 3px rgba(244, 168, 37, 0.15);
+  border-color: var(--focus-color);
+  box-shadow: var(--focus-ring);
 }
 
 .input-field:disabled {
-  background-color: var(--color-gray-100);
+  background-color: var(--bg-section);
   cursor: not-allowed;
 }
 
@@ -109,12 +109,12 @@ const hasError = computed(() => !!props.error);
 }
 
 .has-error .input-field:focus {
-  box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-error) 25%, transparent);
 }
 
 .error-text {
   font-size: var(--text-caption);
-  color: var(--color-error);
+  color: var(--text-error);
   margin-top: 2px;
 }
 </style>

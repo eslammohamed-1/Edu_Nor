@@ -15,6 +15,7 @@ vi.mock('@/services/adminSystemService', () => ({
 import { getApiBase } from '@/services/http/client';
 import { fetchAdminSnapshot, saveAdminSnapshot } from '@/services/adminSystemService';
 import { useAdminSettingsStore } from '@/stores/admin/adminSettings';
+import { onColor } from '@/lib/onColor';
 
 const STORAGE_KEY = 'edunor.admin.settings';
 
@@ -89,5 +90,59 @@ describe('adminSettings store', () => {
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
       expect(stored.general.platformName).toBe('Demo Updated');
     });
+  });
+});
+
+describe('applyBranding', () => {
+  const style = document.documentElement.style;
+  const vars = ['--brand-primary', '--brand-on-primary', '--brand-highlight'];
+
+  beforeEach(() => {
+    localStorage.clear();
+    vars.forEach((name) => style.removeProperty(name));
+    vi.mocked(getApiBase).mockReturnValue(null);
+    setActivePinia(createPinia());
+  });
+
+  const saveBranding = (branding: Record<string, string>) =>
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ branding }));
+
+  it('upgrades old saved defaults to the new identity', () => {
+    saveBranding({
+      primaryColor: '#1e3a5f',
+      goldColor: '#F4A825',
+      navyColor: '#1E3A5F',
+      navyDarkColor: '#152D4A'
+    });
+    const store = useAdminSettingsStore();
+    expect(store.settings.branding.primaryColor).toBe('#2457C5');
+    expect(store.settings.branding.goldColor).toBe('#F5AA00');
+    expect(store.settings.branding).not.toHaveProperty('navyColor');
+    expect(store.settings.branding).not.toHaveProperty('navyDarkColor');
+  });
+
+  it('keeps a custom colour and writes it inline', () => {
+    saveBranding({ primaryColor: '#7A1FA2', goldColor: '#FF7700' });
+    const store = useAdminSettingsStore();
+    store.applyBranding();
+    expect(store.settings.branding.primaryColor).toBe('#7A1FA2');
+    expect(style.getPropertyValue('--brand-primary')).toBe('#7A1FA2');
+    expect(style.getPropertyValue('--brand-on-primary')).toBe('#FFFFFF');
+    expect(style.getPropertyValue('--brand-highlight')).toBe('#FF7700');
+  });
+
+  it('writes no inline variable for the defaults', () => {
+    const store = useAdminSettingsStore();
+    store.update('branding', { primaryColor: '#FFEE88', goldColor: '#FF7700' });
+    store.update('branding', { primaryColor: '#2457c5', goldColor: '#F5AA00' });
+    vars.forEach((name) => expect(style.getPropertyValue(name)).toBe(''));
+  });
+
+  it('uses dark text on a light primary colour', () => {
+    const store = useAdminSettingsStore();
+    store.update('branding', { primaryColor: '#FFEE88' });
+    expect(style.getPropertyValue('--brand-on-primary')).toBe('#0D2459');
+    expect(onColor('#2457C5')).toBe('#FFFFFF');
+    expect(onColor('#fff')).toBe('#0D2459');
   });
 });

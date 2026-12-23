@@ -14,6 +14,9 @@ import { adminQuestionBankRoutes } from '../../routes/admin/question-bank.js';
 import { adminAnalyticsRoutes } from '../../routes/admin/analytics.js';
 import { subscriptionsRoutes } from '../../routes/subscriptions.js';
 import { adminSubscriptionsRoutes } from '../../routes/admin/subscriptions.js';
+import { questionsBankPublicRoutes } from '../../routes/questions-bank-public.js';
+import { meProfileRoutes } from '../../routes/me/profile.js';
+import { helmetPlugin } from '../../plugins/helmet.js';
 import type { Env } from '../../env.js';
 import type { FastifyInstance } from 'fastify';
 
@@ -26,6 +29,7 @@ export async function buildTestApp(): Promise<{ app: FastifyInstance; env: Env }
 
   await app.register(cookie);
   await app.register(cors, { origin: true, credentials: true });
+  await app.register(helmetPlugin, { env });
   await app.register(rateLimit, {
     global: true,
     max: 50_000,
@@ -56,6 +60,8 @@ export async function buildTestApp(): Promise<{ app: FastifyInstance; env: Env }
   await app.register(adminSystemRoutes, { prefix: '/api/v1/admin', env });
   await app.register(quizAttemptsRoutes, { prefix: '/api/v1' });
   await app.register(meQuizHistoryRoutes, { prefix: '/api/v1' });
+  await app.register(questionsBankPublicRoutes, { prefix: '/api/v1', env });
+  await app.register(meProfileRoutes, { prefix: '/api/v1', env });
 
   await app.ready();
   return { app, env };

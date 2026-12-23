@@ -175,7 +175,7 @@ const isCorrect = computed(() => gradeAnswer(props.question, props.selectedOptio
   flex-direction: column;
   gap: var(--space-md);
   padding: var(--space-md);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: var(--bg-section);
 }
@@ -183,23 +183,23 @@ const isCorrect = computed(() => gradeAnswer(props.question, props.selectedOptio
 .multipart-part-stem {
   margin: 0;
   font-size: var(--text-body-lg);
-  color: var(--color-navy);
+  color: var(--text-brand);
   line-height: var(--leading-relaxed);
 }
 
 .explanation {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border-inline-start: 4px solid;
 }
 
 .explanation--correct {
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
   border-color: var(--color-success);
 }
 
 .explanation--wrong {
-  background-color: rgba(243, 156, 18, 0.08);
+  background-color: var(--tint-warning);
   border-color: var(--color-warning);
 }
 

@@ -63,11 +63,11 @@ function isAnswered(qid: string) {
   <div class="quiz-progress">
     <div class="progress-top">
       <div class="progress-info">
-        <AppIcon name="CircleDot" :size="18" color="var(--color-gold)" />
+        <AppIcon name="CircleDot" :size="18" color="var(--text-link)" />
         <span class="font-ar">السؤال {{ current + 1 }} من {{ total }}</span>
       </div>
       <div v-if="timeLeft !== undefined" class="timer">
-        <AppIcon name="Clock" :size="18" :color="timeLeft < 60 ? 'var(--color-error)' : 'var(--color-navy)'" />
+        <AppIcon name="Clock" :size="18" :color="timeLeft < 60 ? 'var(--color-error)' : 'var(--text-link)'" />
         <span class="font-en" :class="{ 'timer-danger': timeLeft < 60 }">{{ minutes }}</span>
       </div>
     </div>
@@ -120,7 +120,7 @@ function isAnswered(qid: string) {
 }
 
 .timer-danger {
-  color: var(--color-error);
+  color: var(--text-error);
   animation: pulse 1s ease-in-out infinite;
 }
 
@@ -131,14 +131,14 @@ function isAnswered(qid: string) {
 
 .progress-bar-wrap {
   height: 6px;
-  background-color: var(--color-gray-200);
+  background-color: var(--tint-brand);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
 
 .progress-bar {
   height: 100%;
-  background: var(--gradient-gold);
+  background: var(--color-action);
   border-radius: var(--radius-full);
   transition: width 0.4s var(--ease-smooth);
 }
@@ -151,14 +151,14 @@ function isAnswered(qid: string) {
 
 .dot {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: var(--bg-section);
   color: var(--text-secondary);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -167,21 +167,21 @@ function isAnswered(qid: string) {
 }
 
 .dot:hover {
-  border-color: var(--color-navy);
+  border-color: var(--color-selected);
 }
 
 .dot--answered {
-  background-color: rgba(39, 174, 96, 0.15);
-  color: var(--color-success);
+  background-color: var(--tint-success);
+  color: var(--text-success);
 }
 
 .dot--flagged {
-  border-color: var(--color-gold);
+  border-color: var(--color-highlight);
 }
 
 .dot--current {
-  background-color: var(--color-navy);
-  color: var(--color-white);
+  background-color: var(--color-selected);
+  color: var(--color-on-selected);
   transform: scale(1.05);
 }
 
@@ -192,6 +192,6 @@ function isAnswered(qid: string) {
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
-  background-color: var(--color-gold);
+  background-color: var(--color-highlight);
 }
 </style>

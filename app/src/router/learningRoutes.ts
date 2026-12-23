@@ -1,6 +1,9 @@
 import type { RouteRecordRaw } from 'vue-router';
 
-/** تصفّح المحتوى التعليمي وبنك الأسئلة والتدريب والاختبارات */
+/**
+ * تصفّح المحتوى التعليمي وبنك الأسئلة والتدريب والاختبارات.
+ * `requiresAccount`: التصحيح على الخادم، فالبدء يحتاج حسابًا. لا يُطبّق في العرض التجريبي بلا خادم.
+ */
 export const learningRoutes: RouteRecordRaw[] = [
   {
     path: '/subjects',
@@ -24,7 +27,7 @@ export const learningRoutes: RouteRecordRaw[] = [
     path: '/practice',
     name: 'practice-builder',
     component: () => import('@/views/PracticeBuilderPage.vue'),
-    meta: { title: 'كوّن اختبارك المخصص — إديو نور' }
+    meta: { title: 'كوّن اختبارك المخصص — إديو نور', requiresAccount: true }
   },
   {
     path: '/quiz',
@@ -36,12 +39,12 @@ export const learningRoutes: RouteRecordRaw[] = [
     path: '/quiz/session',
     name: 'quiz-session',
     component: () => import('@/views/QuizPage.vue'),
-    meta: { title: 'جلسة تدريب — إديو نور' }
+    meta: { title: 'جلسة تدريب — إديو نور', requiresAccount: true }
   },
   {
     path: '/quiz/:quizId',
     name: 'quiz',
     component: () => import('@/views/QuizPage.vue'),
-    meta: { title: 'اختبار — إديو نور' }
+    meta: { title: 'اختبار — إديو نور', requiresAccount: true }
   }
 ];

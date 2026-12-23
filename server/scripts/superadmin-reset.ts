@@ -1,25 +1,20 @@
 #!/usr/bin/env node
 /**
- * إعادة تعيين كلمة مرور سوبر الأدمن من سطر الأوامر (استرداد وصول).
- * التشغيل من جذر المستودع:
- *   cd server && npx tsx ../scripts/superadmin-reset.ts "NewSecurePass10!"
+ * إعادة تعيين كلمة مرور سوبر الأدمن من سطر الأوامر (استرداد وصول)، مع إنهاء جلساته المفتوحة.
+ * التشغيل:
+ *   cd server && npm run superadmin:reset -- "NewSecurePass10!"
  */
-import { config } from 'dotenv';
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const root = dirname(fileURLToPath(import.meta.url));
-config({ path: resolve(root, '../server/.env') });
-
-const { prisma } = await import('../server/src/db.js');
-const { hashPassword } = await import('../server/src/lib/password.js');
-const { evaluatePasswordPolicy } = await import('../server/src/lib/passwordPolicy.js');
+import { prisma } from '../src/db.js';
+import { hashPassword } from '../src/lib/password.js';
+import { evaluatePasswordPolicy } from '../src/lib/passwordPolicy.js';
+import { clearLoginFailures } from '../src/lib/loginLockout.js';
+import { revokeUserSessions } from '../src/lib/session.js';
 
 const newPass = process.argv[2];
 const email = (process.env.SUPER_ADMIN_EMAIL ?? 'superadmin@edunor.local').trim().toLowerCase();
 
 if (!newPass) {
-  console.error('الاستخدام: npx tsx scripts/superadmin-reset.ts "<كلمة المرور الجديدة>"');
+  console.error('الاستخدام: npm run superadmin:reset -- "<كلمة المرور الجديدة>"');
   process.exit(1);
 }
 
@@ -36,10 +31,14 @@ if (!pol.ok) {
 }
 
 const passwordHash = await hashPassword(newPass);
-await prisma.user.update({
-  where: { id: user.id },
-  data: { passwordHash, role: 'super_admin' }
+await prisma.$transaction(async (tx) => {
+  await tx.user.update({
+    where: { id: user.id },
+    data: { passwordHash, role: 'super_admin' }
+  });
+  await revokeUserSessions(tx, user.id);
 });
+await clearLoginFailures(email);
 
 await prisma.auditLog.create({
   data: {

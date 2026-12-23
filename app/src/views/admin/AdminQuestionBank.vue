@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useCurriculumStore } from '@/stores/curriculum';
 import { useToast } from '@/composables/useToast';
 import { getApiBase } from '@/services/http/client';
@@ -24,7 +24,7 @@ import AppBadge from '@/components/common/AppBadge.vue';
 import AppButton from '@/components/common/AppButton.vue';
 import AppModal from '@/components/common/AppModal.vue';
 import ConfirmDialog from '@/components/admin/shared/ConfirmDialog.vue';
-import type { Stage } from '@/types/course';
+import type { LessonInfo, Stage } from '@/types/course';
 import type { QuestionDifficulty, QuestionType } from '@/types/quiz';
 
 const curriculumStore = useCurriculumStore();
@@ -75,33 +75,32 @@ const selectedIds = ref<Set<string>>(new Set());
 const bulkBusy = ref(false);
 
 // Catalog helpers
-const allSubjects = computed(() => {
-  const seen = new Set<string>();
-  const out: Array<{
-    id: string;
-    name: string;
-    lessons: Array<{ id: string; title: string; chapterId?: string; unitTitle?: string | null }>;
-  }> = [];
-  for (const st of curriculumStore.stages) {
-    for (const gr of st.grades) {
-      for (const tm of gr.terms) {
-        for (const s of tm.subjects) {
-          if (!seen.has(s.id)) {
-            seen.add(s.id);
-            out.push({ id: s.id, name: s.name, lessons: s.lessons });
-          }
-        }
-      }
-    }
-  }
-  return out;
-});
+interface SubjectOption {
+  id: string;
+  name: string;
+  lessons: LessonInfo[];
+}
 
-function chaptersForSubject(subjectId: string) {
-  const subj = allSubjects.value.find((s) => s.id === subjectId);
-  if (!subj) return [];
+/** مواد صف محدد (وترم محدد إن وُجد)؛ بلا صف: كل المواد بلا وحدات، لأن الوحدات تختلف من صف لآخر. */
+function subjectOptions(grade: string, term?: number): SubjectOption[] {
+  const grades = curriculumStore.stages.flatMap((st) => st.grades);
+  if (!grade) {
+    const names = new Map<string, string>();
+    for (const gr of grades) {
+      for (const s of curriculumStore.subjectsOfGrade(gr)) names.set(s.id, s.name);
+    }
+    return [...names].map(([id, name]) => ({ id, name, lessons: [] }));
+  }
+  const found = grades.find((g) => g.name === grade);
+  if (term == null) return curriculumStore.subjectsOfGrade(found);
+  return found?.terms.find((t) => t.order === term)?.subjects ?? [];
+}
+
+const allSubjects = computed(() => subjectOptions(''));
+
+function chapterOptions(subject: SubjectOption | undefined) {
   const map = new Map<string, { id: string; title: string }>();
-  for (const l of subj.lessons) {
+  for (const l of subject?.lessons ?? []) {
     if (l.chapterId && !map.has(l.chapterId)) {
       map.set(l.chapterId, { id: l.chapterId, title: l.unitTitle || 'وحدة' });
     }
@@ -109,11 +108,20 @@ function chaptersForSubject(subjectId: string) {
   return [...map.values()];
 }
 
-function lessonsForSubjectAndChapter(subjectId: string, chapterId: string) {
-  const subj = allSubjects.value.find((s) => s.id === subjectId);
-  if (!subj) return [];
-  if (!chapterId) return subj.lessons;
-  return subj.lessons.filter((l) => l.chapterId === chapterId);
+function lessonOptions(subject: SubjectOption | undefined, chapterId: string) {
+  const lessons = subject?.lessons ?? [];
+  return chapterId ? lessons.filter((l) => l.chapterId === chapterId) : lessons;
+}
+
+/** بعد تغيير الصف أو الترم: امسح الاختيارات التي لم تعد موجودة. */
+function dropStalePlace(
+  target: { subjectId: string; chapterId: string; lessonId: string },
+  subjects: SubjectOption[]
+) {
+  const subject = subjects.find((s) => s.id === target.subjectId);
+  if (!subject) target.subjectId = '';
+  if (!subject?.lessons.some((l) => l.chapterId === target.chapterId)) target.chapterId = '';
+  if (!subject?.lessons.some((l) => l.id === target.lessonId)) target.lessonId = '';
 }
 
 const subjectNameMap = computed(() => {
@@ -277,10 +285,11 @@ const form = reactive({
 });
 
 const formGrades = computed(() => GRADES_BY_STAGE[form.stage] ?? []);
-const formChapters = computed(() => (form.subjectId ? chaptersForSubject(form.subjectId) : []));
-const formLessons = computed(() =>
-  form.subjectId ? lessonsForSubjectAndChapter(form.subjectId, form.chapterId) : []
-);
+const formSubjects = computed(() => subjectOptions(form.grade, form.term));
+const formSubject = computed(() => formSubjects.value.find((s) => s.id === form.subjectId));
+const formChapters = computed(() => chapterOptions(formSubject.value));
+const formLessons = computed(() => lessonOptions(formSubject.value, form.chapterId));
+watch(formSubjects, (subjects) => dropStalePlace(form, subjects));
 const jsonPayloadError = computed(() => {
   if (!COMPLEX_JSON_TYPES.has(form.type)) return '';
   try {
@@ -503,14 +512,13 @@ const importDefaults = reactive({
 const importGrades = computed(() =>
   importDefaults.stage ? GRADES_BY_STAGE[importDefaults.stage] : Object.values(GRADES_BY_STAGE).flat()
 );
-const importChapters = computed(() =>
-  importDefaults.subjectId ? chaptersForSubject(importDefaults.subjectId) : []
+const importSubjects = computed(() => subjectOptions(importDefaults.grade));
+const importSubject = computed(() =>
+  importSubjects.value.find((s) => s.id === importDefaults.subjectId)
 );
-const importLessons = computed(() =>
-  importDefaults.subjectId
-    ? lessonsForSubjectAndChapter(importDefaults.subjectId, importDefaults.chapterId)
-    : []
-);
+const importChapters = computed(() => chapterOptions(importSubject.value));
+const importLessons = computed(() => lessonOptions(importSubject.value, importDefaults.chapterId));
+watch(importSubjects, (subjects) => dropStalePlace(importDefaults, subjects));
 
 function openImportModal() {
   importResult.value = null;
@@ -615,6 +623,11 @@ async function handleDownloadTemplate(fmt: 'xlsx' | 'csv' | 'json') {
   }
 }
 
+// ما يُضاف أو يُحذف هنا يغيّر المواد الظاهرة في الموقع
+onBeforeUnmount(() => {
+  void curriculumStore.hydrateFromApi(undefined, { fresh: true });
+});
+
 onMounted(async () => {
   if (!curriculumStore.stages.length) {
     await curriculumStore.hydrateFromApi();
@@ -638,11 +651,11 @@ onMounted(async () => {
       <div class="header-actions">
         <AppButton variant="secondary" :disabled="!hasRemoteApi" @click="openImportModal">
           <AppIcon name="FileSpreadsheet" :size="16" />
-          <span style="margin-inline-start: 6px">استيراد جماعي (Excel / CSV / JSON)</span>
+          <span>استيراد جماعي (Excel / CSV / JSON)</span>
         </AppButton>
         <AppButton :disabled="!hasRemoteApi" @click="openCreateModal">
           <AppIcon name="Plus" :size="16" />
-          <span style="margin-inline-start: 6px">سؤال جديد</span>
+          <span>سؤال جديد</span>
         </AppButton>
       </div>
     </div>
@@ -840,8 +853,8 @@ onMounted(async () => {
           <label class="field">
             <span>المادة (اختياري)</span>
             <select v-model="form.subjectId" class="f-select" @change="form.chapterId = ''; form.lessonId = ''">
-              <option value="">بدون مادة</option>
-              <option v-for="s in allSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
+              <option value="">بدون مادة (لن يظهر ضمن أي مادة)</option>
+              <option v-for="s in formSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
             </select>
           </label>
           <label class="field">
@@ -1024,7 +1037,7 @@ onMounted(async () => {
               <span>المادة</span>
               <select v-model="importDefaults.subjectId" class="f-select" @change="importDefaults.chapterId = ''; importDefaults.lessonId = ''">
                 <option value="">من الملف / بدون</option>
-                <option v-for="s in allSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
+                <option v-for="s in importSubjects" :key="s.id" :value="s.id">{{ s.name }}</option>
               </select>
             </label>
             <label class="field">
@@ -1163,47 +1176,47 @@ onMounted(async () => {
 .admin-qb { display: flex; flex-direction: column; gap: var(--space-lg); }
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-md); }
 .page-header h2 { font-size: var(--text-h2); color: var(--text-primary); }
-.page-sub { color: var(--text-muted); font-size: 0.875rem; margin-top: 2px; }
+.page-sub { color: var(--text-muted); font-size: var(--text-body-sm); margin-top: 2px; }
 .header-actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
 
-.offline-banner { display: flex; align-items: center; gap: 0.5rem; padding: var(--space-lg); border-radius: var(--radius-xl); background: color-mix(in srgb, var(--color-warning, #f59e0b) 12%, transparent); border: 1px solid color-mix(in srgb, var(--color-warning, #f59e0b) 35%, transparent); color: var(--text-primary); }
+.offline-banner { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-lg); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-warning) 12%, transparent); border: 1px solid color-mix(in srgb, var(--color-warning) 35%, transparent); color: var(--text-primary); }
 
-.filters-card { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; padding: var(--space-md); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-xl); }
-.f-input, .f-select, .f-textarea { padding: 0.5rem 0.75rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-input, var(--bg-section)); color: var(--text-primary); font-size: 0.875rem; outline: none; width: 100%; }
-.f-input:focus, .f-select:focus, .f-textarea:focus { border-color: var(--color-gold); }
+.filters-card { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; padding: var(--space-md); background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); }
+.f-input, .f-select, .f-textarea { padding: var(--space-xs) var(--space-sm); border: 1px solid var(--border-color); border-radius: var(--radius-sm); background-color: var(--bg-input, var(--bg-section)); color: var(--text-primary); font-size: var(--text-body-sm); outline: none; width: 100%; }
+.f-input:focus, .f-select:focus, .f-textarea:focus { border-color: var(--focus-color); }
 .filters-card .f-select { width: auto; min-width: 130px; }
 .f-search { flex: 1; min-width: 220px; }
-.icon-btn { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-section); color: var(--text-secondary); cursor: pointer; }
+.icon-btn { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-section); color: var(--text-secondary); cursor: pointer; }
 
-.bulk-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-sm); padding: 0.65rem 1rem; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-navy) 8%, var(--bg-card)); border: 1px solid color-mix(in srgb, var(--color-navy) 25%, transparent); font-size: 0.875rem; }
-.bulk-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.bulk-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-action) 8%, var(--bg-card)); border: 1px solid color-mix(in srgb, var(--color-action) 25%, transparent); font-size: var(--text-body-sm); }
+.bulk-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
-.table-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-xl); overflow: hidden; }
+.table-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; }
 .table-scroll { overflow-x: auto; }
 .table-state { display: flex; flex-direction: column; align-items: center; gap: var(--space-md); padding: var(--space-3xl); color: var(--text-muted); text-align: center; }
 
-.qb-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.qb-table th, .qb-table td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); text-align: start; vertical-align: top; }
-.qb-table th { background: var(--bg-section); font-weight: 700; color: var(--text-secondary); font-size: 0.8rem; white-space: nowrap; }
-.qb-table--compact th, .qb-table--compact td { padding: 0.5rem 0.75rem; font-size: 0.8125rem; }
+.qb-table { width: 100%; border-collapse: collapse; font-size: var(--text-body-sm); }
+.qb-table th, .qb-table td { padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--border-color); text-align: start; vertical-align: top; }
+.qb-table th { background: var(--bg-section); font-weight: 700; color: var(--text-secondary); font-size: var(--text-caption); white-space: nowrap; }
+.qb-table--compact th, .qb-table--compact td { padding: var(--space-xs) var(--space-sm); font-size: var(--text-caption); }
 .col-check { width: 38px; text-align: center; }
 .col-stem { min-width: 240px; max-width: 380px; }
 .stem-text { font-weight: 600; color: var(--text-primary); line-height: 1.45; }
-.stem-sub { display: flex; align-items: center; gap: 0.4rem; margin-top: 4px; flex-wrap: wrap; }
-.source-tag { font-size: 0.7rem; color: var(--text-muted); }
-.col-ctx { white-space: nowrap; font-size: 0.8125rem; }
-.muted { color: var(--text-muted); font-size: 0.75rem; }
+.stem-sub { display: flex; align-items: center; gap: 6px; margin-top: var(--space-xxs); flex-wrap: wrap; }
+.source-tag { font-size: var(--text-caption); color: var(--text-muted); }
+.col-ctx { white-space: nowrap; font-size: var(--text-caption); }
+.muted { color: var(--text-muted); font-size: var(--text-caption); }
 .col-actions { white-space: nowrap; }
 .row-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-sm); border: none; background: transparent; color: var(--text-secondary); cursor: pointer; }
-.row-btn:hover { background: var(--bg-section); color: var(--color-navy); }
-.row-btn--danger:hover { color: var(--color-error); background: color-mix(in srgb, var(--color-error) 10%, transparent); }
+.row-btn:hover { background: var(--bg-section); color: var(--text-link); }
+.row-btn--danger:hover { color: var(--text-error); background: color-mix(in srgb, var(--color-error) 10%, transparent); }
 
-.pagination { display: flex; align-items: center; justify-content: center; gap: var(--space-md); padding: var(--space-md); font-size: 0.875rem; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: var(--space-md); padding: var(--space-md); font-size: var(--text-body-sm); }
 
-.btn-mini { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.35rem 0.75rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.btn-mini { display: inline-flex; align-items: center; gap: var(--space-xxs); padding: 6px var(--space-sm); border-radius: var(--radius-full); border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary); font-size: var(--text-caption); font-weight: 600; cursor: pointer; }
 .btn-mini:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-mini--ok { border-color: var(--color-success); color: var(--color-success); }
-.btn-mini--gold { border-color: var(--color-gold); background: color-mix(in srgb, var(--color-gold) 12%, transparent); color: var(--color-navy); }
+.btn-mini--ok { border-color: var(--color-success); color: var(--text-success); }
+.btn-mini--gold { border-color: var(--color-selected-border); background: color-mix(in srgb, var(--color-action) 12%, transparent); color: var(--text-link); }
 
 .modal-form { display: flex; flex-direction: column; gap: var(--space-md); }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-sm); }
@@ -1211,23 +1224,23 @@ onMounted(async () => {
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-sm); }
 @media (max-width: 768px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
 
-.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
-.check-inline { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.875rem; cursor: pointer; color: var(--text-primary); }
-.sub-panel { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); background: var(--bg-section); border-radius: var(--radius-lg); border: 1px solid var(--border-color); }
+.field { display: flex; flex-direction: column; gap: var(--space-xxs); font-size: var(--text-caption); font-weight: 600; color: var(--text-secondary); }
+.check-inline { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-body-sm); cursor: pointer; color: var(--text-primary); }
+.sub-panel { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-md); background: var(--bg-section); border-radius: var(--radius-md); border: 1px solid var(--border-color); }
 .sub-panel-head { display: flex; align-items: center; justify-content: space-between; }
-.choice-row { display: flex; align-items: center; gap: 0.5rem; }
-.err-text { color: var(--color-error); font-size: 0.75rem; }
+.choice-row { display: flex; align-items: center; gap: var(--space-xs); }
+.err-text { color: var(--text-error); font-size: var(--text-caption); }
 
-.template-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); background: color-mix(in srgb, var(--color-gold) 8%, transparent); border: 1px solid color-mix(in srgb, var(--color-gold) 30%, transparent); border-radius: var(--radius-lg); font-size: 0.875rem; }
-.template-btns { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.template-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); background: color-mix(in srgb, var(--color-action) 8%, transparent); border: 1px solid color-mix(in srgb, var(--color-selected-border) 30%, transparent); border-radius: var(--radius-md); font-size: var(--text-body-sm); }
+.template-btns { display: flex; gap: 6px; flex-wrap: wrap; }
 .upload-row { display: flex; align-items: flex-end; gap: var(--space-md); flex-wrap: wrap; }
 .upload-row .field { width: 180px; }
-.file-picker { flex: 1; min-width: 220px; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.65rem 1rem; border: 2px dashed var(--border-color); border-radius: var(--radius-lg); cursor: pointer; color: var(--text-primary); font-size: 0.875rem; background: var(--bg-section); }
-.file-picker:hover { border-color: var(--color-gold); }
+.file-picker { flex: 1; min-width: 220px; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); border: 2px dashed var(--border-color); border-radius: var(--radius-md); cursor: pointer; color: var(--text-primary); font-size: var(--text-body-sm); background: var(--bg-section); }
+.file-picker:hover { border-color: var(--color-selected-border); }
 
 .import-summary { display: flex; flex-direction: column; gap: var(--space-md); }
-.summary-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.errors-box { max-height: 180px; overflow-y: auto; padding: var(--space-md); border-radius: var(--radius-lg); border: 1px solid color-mix(in srgb, var(--color-error) 35%, transparent); background: color-mix(in srgb, var(--color-error) 6%, transparent); font-size: 0.8125rem; }
-.errors-box ul { margin: 0.5rem 0 0; padding-inline-start: 1.25rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.preview-box { border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--space-sm); background: var(--bg-card); display: flex; flex-direction: column; gap: 0.5rem; max-height: 280px; overflow: auto; }
+.summary-pills { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
+.errors-box { max-height: 180px; overflow-y: auto; padding: var(--space-md); border-radius: var(--radius-md); border: 1px solid color-mix(in srgb, var(--color-error) 35%, transparent); background: color-mix(in srgb, var(--color-error) 6%, transparent); font-size: var(--text-caption); }
+.errors-box ul { margin: var(--space-xs) 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: var(--space-xxs); }
+.preview-box { border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: var(--space-sm); background: var(--bg-card); display: flex; flex-direction: column; gap: var(--space-xs); max-height: 280px; overflow: auto; }
 </style>

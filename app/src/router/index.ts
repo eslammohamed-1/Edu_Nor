@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import type { RouteRecordRaw } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { safeRedirect } from '@/lib/safeRedirect';
+import { getApiBase } from '@/services/http/client';
 import { publicRoutes } from '@/router/publicRoutes';
 import { learningRoutes } from '@/router/learningRoutes';
 import { studentRoutes } from '@/router/studentRoutes';
@@ -26,9 +28,10 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuthStore();
+  const requiresAuth = !!(to.meta.requiresAuth || (to.meta.requiresAccount && getApiBase()));
 
   // إعادة قراءة الجلسة من التخزين فقط عند الحاجة (صفحات محمية أو ضيوف فقط)
-  const needsAuthCheck = !!(to.meta.requiresAuth || to.meta.requiresSuperAdmin || to.meta.requiresGuest);
+  const needsAuthCheck = !!(requiresAuth || to.meta.requiresSuperAdmin || to.meta.requiresGuest);
   if (needsAuthCheck) {
     auth.hydrate();
   }
@@ -40,12 +43,12 @@ router.beforeEach((to) => {
     if (!auth.isSuperAdmin) {
       return { name: 'home' };
     }
-  } else if (to.meta.requiresAuth && !auth.isAuthenticated) {
+  } else if (requiresAuth && !auth.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } };
   }
 
   if (to.meta.requiresGuest && auth.isAuthenticated) {
-    return { name: auth.isSuperAdmin ? 'admin' : 'dashboard' };
+    return safeRedirect(to.query.redirect) ?? { name: auth.isSuperAdmin ? 'admin' : 'dashboard' };
   }
 
   const u = auth.user;

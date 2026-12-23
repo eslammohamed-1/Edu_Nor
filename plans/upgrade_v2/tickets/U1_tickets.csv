@@ -5,7 +5,7 @@ U1-003,U1,Data import script SQLite to Postgres,Script that reads from existing 
 U1-004,U1,Add Quiz/QuizQuestion/QuizQuestionOption models,Normalize quiz data out of AdminSnapshot into proper relational tables,schema,critical,done,3,U1-002,server/prisma/schema.prisma
 U1-005,U1,Add QuizAttempt and QuizAttemptAnswer models,First-class persistence for student attempts with indexes on userId+quizId,schema,critical,done,2,U1-002,server/prisma/schema.prisma
 U1-006,U1,Add Setting and Permission models,Replace settings JSON blob with typed key/value store and add Permission entity,schema,critical,done,2,U1-002,server/prisma/schema.prisma
-U1-007,U1,Migration data: snapshot to normalized,One-off migration code reading AdminSnapshot.quizzes and creating rows in Quiz tables,script,critical,done,4,"U1-004,U1-005",scripts/migrate-quizzes-snapshot.ts
+U1-007,U1,Migration data: snapshot to normalized,One-off migration code reading AdminSnapshot.quizzes and creating rows in Quiz tables,script,critical,done,4,"U1-004,U1-005",server/scripts/migrate-quizzes-snapshot.ts
 U1-008,U1,Storage module S3-compatible,Create lib/storage.ts with presignUpload/presignDownload/deleteObject using @aws-sdk/client-s3,feature,critical,done,3,,server/src/lib/storage.ts
 U1-009,U1,Docker compose for local dev,Add docker-compose.yml at server root with postgres+minio with seeded buckets,setup,high,done,2,U1-008,server/docker-compose.yml
 U1-010,U1,OpenAPI integration with Swagger,Register @fastify/swagger + swagger-ui at /docs in dev only,feature,critical,done,2,,server/src/index.ts

@@ -1,6 +1,7 @@
 import { readFile } from 'fs/promises';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import {
@@ -9,6 +10,7 @@ import {
   isSubjectAllowedForGrade,
   type ActiveGradesConfig
 } from './active-grades.js';
+import { getLessonIdsWithQuiz, getQuestionPlaces, readableTitle } from './question-places.js';
 
 const _dir = dirname(fileURLToPath(import.meta.url));
 
@@ -127,109 +129,170 @@ function resolveChaptersForCourse(
   ];
 }
 
-/** Replace relational catalog from admin content snapshot / seed payload. */
+type CatalogRows = {
+  subjects: Prisma.SubjectCreateManyInput[];
+  courses: Prisma.CourseCreateManyInput[];
+  chapters: Prisma.ChapterCreateManyInput[];
+  lessons: Prisma.LessonCreateManyInput[];
+};
+
+/**
+ * Snapshot → table rows. Optional columns are written as `null`, never `undefined`,
+ * so clearing a field in the admin UI (e.g. a video URL) is seen as a change.
+ */
+export function buildCatalogRows(snapshot: ContentSnapshot): CatalogRows {
+  const rows: CatalogRows = { subjects: [], courses: [], chapters: [], lessons: [] };
+  const usedChapterIds = new Set<string>();
+  const usedLessonIds = new Set<string>();
+
+  snapshot.subjects.forEach((s, sortOrder) => {
+    rows.subjects.push({
+      id: s.id,
+      name: s.name,
+      slug: s.slug,
+      icon: s.icon ?? 'BookOpen',
+      color: s.color ?? '#1E3A5F',
+      stagesJson: JSON.stringify(s.stages ?? []),
+      description: s.description ?? '',
+      visible: s.visible !== false,
+      sortOrder
+    });
+  });
+
+  for (const c of snapshot.courses) {
+    rows.courses.push({
+      id: c.id,
+      subjectId: c.subjectId,
+      offeringId: c.offeringId ?? null,
+      title: c.title,
+      description: c.description ?? '',
+      stage: c.stage,
+      grade: c.grade,
+      secondaryTrack: c.secondaryTrack ?? null,
+      academicYear: c.academicYear ?? null,
+      term: c.term ?? null,
+      season: c.season ?? null,
+      instructor: c.instructor ?? '',
+      thumbnail: c.thumbnail ?? null,
+      duration: c.duration ?? 0,
+      studentsCount: c.studentsCount ?? 0,
+      rating: c.rating ?? 0,
+      published: c.published !== false
+    });
+
+    for (const ch of resolveChaptersForCourse(c, snapshot.lessons)) {
+      let chapterRowId = ch.id;
+      let cn = 0;
+      while (usedChapterIds.has(chapterRowId)) {
+        cn++;
+        chapterRowId = `${ch.id}__dup${cn}_${c.id}`;
+      }
+      usedChapterIds.add(chapterRowId);
+      rows.chapters.push({
+        id: chapterRowId,
+        courseId: c.id,
+        title: ch.title,
+        description: ch.description ?? '',
+        order: ch.order
+      });
+
+      for (const l of ch.lessons) {
+        let lessonRowId = l.id;
+        let n = 0;
+        while (usedLessonIds.has(lessonRowId)) {
+          n++;
+          lessonRowId = `${l.id}__dup${n}_${ch.id}`;
+        }
+        usedLessonIds.add(lessonRowId);
+        rows.lessons.push({
+          id: lessonRowId,
+          chapterId: chapterRowId,
+          // Quizzes point at lessons through this key, so a re-save must not replace it with the row id.
+          sourceLessonKey: l.sourceLessonKey ?? l.id,
+          title: l.title,
+          description: l.description ?? '',
+          duration: l.duration,
+          type: l.type,
+          videoUrl: l.videoUrl ?? null,
+          content: l.content ?? '',
+          keyPointsJson: l.keyPoints?.length ? JSON.stringify(l.keyPoints) : null,
+          order: l.order,
+          published: l.published !== false
+        });
+      }
+    }
+  }
+
+  return rows;
+}
+
+/** What to create / update / delete so that `current` becomes `next`; unchanged rows are left alone. */
+export function diffRows<T extends { id: string }>(
+  current: Array<{ id: string }>,
+  next: T[]
+): { create: T[]; update: T[]; removeIds: string[] } {
+  const currentById = new Map(current.map((r) => [r.id, r as Record<string, unknown>]));
+  const nextIds = new Set(next.map((r) => r.id));
+  const create: T[] = [];
+  const update: T[] = [];
+  for (const row of next) {
+    const cur = currentById.get(row.id);
+    if (!cur) create.push(row);
+    else if (Object.entries(row).some(([k, v]) => cur[k] !== v)) update.push(row);
+  }
+  return { create, update, removeIds: current.filter((r) => !nextIds.has(r.id)).map((r) => r.id) };
+}
+
+function chunk<T>(items: T[], size = 1000): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/** Serialises catalog writes: each save carries the full tree, so two must never interleave. */
+const CATALOG_LOCK_KEY = 727_001;
+
+/**
+ * Sync the relational catalog with an admin content snapshot / seed payload.
+ *
+ * Only the differences are written. Lessons and subjects own student data through
+ * cascading relations (progress, notes, bookmarks, certificates, question links), so
+ * deleting and re-creating the tables here would erase it on every admin save.
+ */
 export async function applyContentSnapshotToDatabase(raw: unknown): Promise<void> {
   const parsed = contentSnapshotSchema.safeParse(raw);
   if (!parsed.success) {
     throw new Error('محتوى غير صالح لحفظ الكتالوج');
   }
-  const { subjects, courses, lessons: flatLessons } = parsed.data;
+  const rows = buildCatalogRows(parsed.data);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.lesson.deleteMany();
-    await tx.chapter.deleteMany();
-    await tx.course.deleteMany();
-    await tx.subject.deleteMany();
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CATALOG_LOCK_KEY})`;
 
-    let sortOrder = 0;
-    for (const s of subjects) {
-      await tx.subject.create({
-        data: {
-          id: s.id,
-          name: s.name,
-          slug: s.slug,
-          icon: s.icon ?? 'BookOpen',
-          color: s.color ?? '#1E3A5F',
-          stagesJson: JSON.stringify(s.stages ?? []),
-          description: s.description ?? '',
-          visible: s.visible !== false,
-          sortOrder: sortOrder++
-        }
-      });
-    }
+      const subjects = diffRows(await tx.subject.findMany(), rows.subjects);
+      const courses = diffRows(await tx.course.findMany(), rows.courses);
+      const chapters = diffRows(await tx.chapter.findMany(), rows.chapters);
+      const lessons = diffRows(await tx.lesson.findMany(), rows.lessons);
 
-    const usedChapterIds = new Set<string>();
-    const usedLessonIds = new Set<string>();
+      // Parents first, so moved or new children always have somewhere to go.
+      for (const data of chunk(subjects.create)) await tx.subject.createMany({ data });
+      for (const { id, ...data } of subjects.update) await tx.subject.update({ where: { id }, data });
+      for (const data of chunk(courses.create)) await tx.course.createMany({ data });
+      for (const { id, ...data } of courses.update) await tx.course.update({ where: { id }, data });
+      for (const data of chunk(chapters.create)) await tx.chapter.createMany({ data });
+      for (const { id, ...data } of chapters.update) await tx.chapter.update({ where: { id }, data });
+      for (const data of chunk(lessons.create)) await tx.lesson.createMany({ data });
+      for (const { id, ...data } of lessons.update) await tx.lesson.update({ where: { id }, data });
 
-    for (const c of courses) {
-      const chapters = resolveChaptersForCourse(c, flatLessons);
-      await tx.course.create({
-        data: {
-          id: c.id,
-          subjectId: c.subjectId,
-          offeringId: c.offeringId ?? undefined,
-          title: c.title,
-          description: c.description ?? '',
-          stage: c.stage,
-          grade: c.grade,
-          secondaryTrack: c.secondaryTrack ?? undefined,
-          academicYear: c.academicYear,
-          term: c.term ?? undefined,
-          season: c.season ?? undefined,
-          instructor: c.instructor ?? '',
-          thumbnail: c.thumbnail,
-          duration: c.duration ?? 0,
-          studentsCount: c.studentsCount ?? 0,
-          rating: c.rating ?? 0,
-          published: c.published !== false
-        }
-      });
-
-      for (const ch of chapters) {
-        let chapterRowId = ch.id;
-        let cn = 0;
-        while (usedChapterIds.has(chapterRowId)) {
-          cn++;
-          chapterRowId = `${ch.id}__dup${cn}_${c.id}`;
-        }
-        usedChapterIds.add(chapterRowId);
-        await tx.chapter.create({
-          data: {
-            id: chapterRowId,
-            courseId: c.id,
-            title: ch.title,
-            description: ch.description ?? '',
-            order: ch.order
-          }
-        });
-        for (const l of ch.lessons) {
-          let lessonRowId = l.id;
-          let n = 0;
-          while (usedLessonIds.has(lessonRowId)) {
-            n++;
-            lessonRowId = `${l.id}__dup${n}_${ch.id}`;
-          }
-          usedLessonIds.add(lessonRowId);
-          await tx.lesson.create({
-            data: {
-              id: lessonRowId,
-              chapterId: chapterRowId,
-              sourceLessonKey: l.id,
-              title: l.title,
-              description: l.description ?? '',
-              duration: l.duration,
-              type: l.type,
-              videoUrl: l.videoUrl,
-              content: l.content ?? '',
-              keyPointsJson: l.keyPoints?.length ? JSON.stringify(l.keyPoints) : null,
-              order: l.order,
-              published: l.published !== false
-            }
-          });
-        }
-      }
-    }
-  });
+      // Then removals, children first, once anything that moved is already under its new parent.
+      for (const ids of chunk(lessons.removeIds)) await tx.lesson.deleteMany({ where: { id: { in: ids } } });
+      for (const ids of chunk(chapters.removeIds)) await tx.chapter.deleteMany({ where: { id: { in: ids } } });
+      for (const ids of chunk(courses.removeIds)) await tx.course.deleteMany({ where: { id: { in: ids } } });
+      for (const ids of chunk(subjects.removeIds)) await tx.subject.deleteMany({ where: { id: { in: ids } } });
+    },
+    { maxWait: 15_000, timeout: 60_000 }
+  );
 }
 
 function parseKeyPoints(raw: string | null): string[] | undefined {
@@ -515,7 +578,7 @@ const STAGE_META: Record<string, { name: string; order: number }> = {
   secondary: { name: 'ثانوي', order: 3 }
 };
 
-const GRADE_ORDER: Record<string, number> = {
+export const GRADE_ORDER: Record<string, number> = {
   'الصف الأول الابتدائي': 1,
   'الصف الثاني الابتدائي': 2,
   'الصف الثالث الابتدائي': 3,
@@ -544,8 +607,13 @@ export type ActiveCatalogLesson = {
   unitTitle: string;
   sessionType: 'Regular';
   questionCount: number;
+  /** للدرس اختبار منشور، فيظهر حتى لو لم تُضف له أسئلة في البنك */
+  hasQuiz?: true;
   sections: never[];
 };
+
+/** وحدة فيها أسئلة، سواء رُبطت بالدرس أو بالوحدة مباشرة */
+export type ActiveCatalogUnit = { id: string; title: string; questionCount: number };
 
 export type ActiveCatalogSubject = {
   id: string;
@@ -556,6 +624,7 @@ export type ActiveCatalogSubject = {
   color: string;
   order: number;
   questionCount: number;
+  units: ActiveCatalogUnit[];
   lessons: ActiveCatalogLesson[];
 };
 
@@ -648,42 +717,52 @@ export async function getActiveCatalogWithQuestionCounts(
     })
   ]);
 
+  const [places, lessonsWithQuiz] = await Promise.all([
+    getQuestionPlaces(filters),
+    getLessonIdsWithQuiz()
+  ]);
+
   const bySubject: Record<string, number> = {};
   const byChapter: Record<string, number> = {};
   const byLesson: Record<string, number> = {};
   let totalQuestions = 0;
 
-  try {
-    const [subjAgg, chapAgg, lessonAgg] = await Promise.all([
-      prisma.questionBankItem.groupBy({
-        by: ['subjectId'],
-        where: { status: 'published', subjectId: { not: null } },
-        _count: { _all: true }
-      }),
-      prisma.questionBankItem.groupBy({
-        by: ['chapterId'],
-        where: { status: 'published', chapterId: { not: null } },
-        _count: { _all: true }
-      }),
-      prisma.questionBankItem.groupBy({
-        by: ['lessonId'],
-        where: { status: 'published', lessonId: { not: null } },
-        _count: { _all: true }
-      })
-    ]);
+  const add = (rec: Record<string, number>, key: string, n: number) => {
+    rec[key] = (rec[key] ?? 0) + n;
+  };
 
-    for (const r of subjAgg ?? []) {
-      if (r.subjectId) bySubject[r.subjectId] = r._count._all;
+  // الترم الفعلي للسؤال: من درسه، ثم وحدته، ثم المسجّل عليه، وإلا أول ترم فيه المادة لهذا الصف
+  const termOf = (c: { term: number | null }) => (c.term === 2 ? 2 : 1);
+  const courseKey = (stage: string, grade: string, subjectId: string, term: number) =>
+    [stage, grade, subjectId, term].join('|');
+  const chapterCourse = new Map<string, (typeof courseRows)[number]>();
+  const lessonCourse = new Map<string, (typeof courseRows)[number]>();
+  const courseTerms = new Map<string, number[]>();
+  for (const c of courseRows) {
+    const key = [c.stage, c.grade, c.subjectId].join('|');
+    courseTerms.set(key, [...(courseTerms.get(key) ?? []), termOf(c)].sort());
+    for (const ch of c.chapters) {
+      chapterCourse.set(ch.id, c);
+      for (const l of ch.lessons) lessonCourse.set(l.id, c);
     }
-    for (const r of chapAgg ?? []) {
-      if (r.chapterId) byChapter[r.chapterId] = r._count._all;
-    }
-    for (const r of lessonAgg ?? []) {
-      if (r.lessonId) byLesson[r.lessonId] = r._count._all;
-    }
-    totalQuestions = (await prisma.questionBankItem.count({ where: { status: 'published' } })) ?? 0;
-  } catch {
-    /* questionBankItem table empty or unmocked in isolated tests */
+  }
+  const byCourse: Record<string, number> = {};
+  for (const p of places) {
+    totalQuestions += p.count;
+    const inGrade = (c?: (typeof courseRows)[number]) =>
+      c && c.stage === p.stage && c.grade === p.grade ? c : undefined;
+    const lessonHome = p.lessonId ? inGrade(lessonCourse.get(p.lessonId)) : undefined;
+    const chapterHome = p.chapterId ? inGrade(chapterCourse.get(p.chapterId)) : undefined;
+    if (p.lessonId && lessonHome) add(byLesson, p.lessonId, p.count);
+    if (p.chapterId && chapterHome) add(byChapter, p.chapterId, p.count);
+    if (!p.subjectId) continue;
+    add(bySubject, p.subjectId, p.count);
+    const terms = courseTerms.get([p.stage, p.grade, p.subjectId].join('|'));
+    if (!terms) continue;
+    const home = lessonHome ?? chapterHome;
+    const wanted = home ? termOf(home) : (p.term ?? terms[0]!);
+    const term = terms.includes(wanted) ? wanted : terms[0]!;
+    add(byCourse, courseKey(p.stage, p.grade, p.subjectId, term), p.count);
   }
 
   const subjectMap = new Map(subjectRows.map((s) => [s.id, s]));
@@ -726,7 +805,7 @@ export async function getActiveCatalogWithQuestionCounts(
       stage.grades.push(grade);
     }
 
-    const termOrder = c.term === 2 ? 2 : 1;
+    const termOrder = termOf(c);
     const termId = `term_${c.stage}_${gradeOrder}_${termOrder}`;
     let term = termsMap.get(termId);
     if (!term) {
@@ -742,34 +821,46 @@ export async function getActiveCatalogWithQuestionCounts(
     }
 
     const lessons: ActiveCatalogLesson[] = [];
-    let courseQCount = 0;
+    const units: ActiveCatalogUnit[] = [];
     for (const ch of c.chapters) {
+      const unitTitle = readableTitle(ch.title, 'الوحدة');
+      let lessonsCount = 0;
+      let unitHasQuiz = false;
       for (const l of ch.lessons) {
         const lCount = byLesson[l.id] ?? 0;
-        courseQCount += lCount;
+        const hasQuiz = lessonsWithQuiz.has(l.id);
+        lessonsCount += lCount;
+        unitHasQuiz ||= hasQuiz;
         lessons.push({
           id: l.id,
           subjectId: subj.id,
           chapterId: ch.id,
-          title: l.title,
-          description: l.description,
+          title: readableTitle(l.title, 'الدرس'),
+          // في ملف المنهج الوصف غالباً نسخة من الاسم
+          description: l.description === l.title ? '' : l.description,
           duration: l.duration,
           type: l.type,
           videoUrl: null,
           content: '',
           order: l.order,
-          unitTitle: ch.title,
+          unitTitle,
           sessionType: 'Regular',
           questionCount: lCount,
+          ...(hasQuiz ? { hasQuiz: true } : {}),
           sections: []
         });
       }
+      const unitCount = byChapter[ch.id] ?? lessonsCount;
+      if (unitCount > 0 || unitHasQuiz) {
+        units.push({ id: ch.id, title: unitTitle, questionCount: unitCount });
+      }
     }
-
     const existingSubj = term.subjects.find((s) => s.id === subj.id);
+
     if (existingSubj) {
+      // عدد أسئلة المادة محسوب للصف والترم كاملاً، فلا يُجمع مع كل كورس
       existingSubj.lessons.push(...lessons);
-      existingSubj.questionCount += courseQCount;
+      existingSubj.units.push(...units);
     } else {
       term.subjects.push({
         id: subj.id,
@@ -779,7 +870,8 @@ export async function getActiveCatalogWithQuestionCounts(
         icon: subj.icon,
         color: subj.color,
         order: subj.sortOrder || term.subjects.length + 1,
-        questionCount: bySubject[subj.id] ?? courseQCount,
+        questionCount: byCourse[courseKey(c.stage, c.grade, subj.id, termOrder)] ?? 0,
+        units,
         lessons
       });
     }

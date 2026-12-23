@@ -92,7 +92,7 @@ const minRows = computed(() => (isFrq.value ? 5 : 2));
   width: 100%;
   min-height: 5rem;
   padding: var(--space-md);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 2px solid var(--border-color);
   background: var(--bg-card);
   font: inherit;
@@ -102,8 +102,8 @@ const minRows = computed(() => (isFrq.value ? 5 : 2));
 
 .text-area:focus-visible {
   outline: none;
-  border-color: var(--color-navy);
-  box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.2);
+  border-color: var(--focus-color);
+  box-shadow: var(--focus-ring);
 }
 
 .text-meta {
@@ -115,18 +115,18 @@ const minRows = computed(() => (isFrq.value ? 5 : 2));
 
 .explanation {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border-inline-start: 4px solid;
   margin-top: var(--space-xs);
 }
 
 .explanation--correct {
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
   border-color: var(--color-success);
 }
 
 .explanation--wrong {
-  background-color: rgba(243, 156, 18, 0.08);
+  background-color: var(--tint-warning);
   border-color: var(--color-warning);
 }
 

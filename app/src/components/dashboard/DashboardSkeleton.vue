@@ -78,7 +78,7 @@ import AppSkeleton from '@/components/common/AppSkeleton.vue';
   padding: var(--space-lg);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 
 .main-content {
@@ -96,7 +96,7 @@ import AppSkeleton from '@/components/common/AppSkeleton.vue';
 .section-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-xl);
 }
 

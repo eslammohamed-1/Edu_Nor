@@ -186,14 +186,14 @@ onBeforeUnmount(() => {
 .rate-btn {
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-sm);
-  background: rgba(30, 58, 95, 0.9);
+  background: var(--color-overlay-strong);
   color: var(--color-white);
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
-  border: 1px solid rgba(244, 168, 37, 0.5);
+  border: 1px solid color-mix(in srgb, var(--color-selected-border) 50%, transparent);
   cursor: pointer;
 }
 .rate-btn:hover {
-  background: var(--color-navy);
+  background: var(--color-action);
 }
 </style>

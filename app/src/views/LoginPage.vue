@@ -8,13 +8,13 @@ import AppIcon from '@/components/common/AppIcon.vue';
     <div class="auth-decoration">
       <div class="decoration-inner">
         <RouterLink to="/" class="brand-link">
-          <AppIcon name="GraduationCap" :size="40" color="var(--color-gold)" />
-          <span class="brand-text font-en">Edu<span class="text-gold">Nor</span></span>
+          <AppIcon name="GraduationCap" :size="40" color="var(--on-surface-brand-accent)" />
+          <span class="brand-text font-en">Edu<span class="logo-accent">Nor</span></span>
         </RouterLink>
 
         <div class="decoration-content">
           <h2 class="decoration-title font-ar">
-            تعلم بطريقة <span class="text-gold">مختلفة</span>
+            تعلم بطريقة <span class="brand-accent">مختلفة</span>
           </h2>
           <p class="decoration-desc font-ar">
             منصة تعليمية متكاملة تساعدك على فهم المناهج بعمق عبر أسئلة تفاعلية ومحتوى مخصص.
@@ -22,15 +22,15 @@ import AppIcon from '@/components/common/AppIcon.vue';
 
           <ul class="decoration-features">
             <li>
-              <AppIcon name="CheckCircle" :size="20" color="var(--color-gold)" />
-              <span class="font-ar">أكثر من 500 كورس تعليمي</span>
+              <AppIcon name="CheckCircle" :size="20" color="var(--on-surface-brand-accent)" />
+              <span class="font-ar">تدريب بشرح فوري بعد كل سؤال</span>
             </li>
             <li>
-              <AppIcon name="CheckCircle" :size="20" color="var(--color-gold)" />
+              <AppIcon name="CheckCircle" :size="20" color="var(--on-surface-brand-accent)" />
               <span class="font-ar">13 نوعاً من الأسئلة التفاعلية</span>
             </li>
             <li>
-              <AppIcon name="CheckCircle" :size="20" color="var(--color-gold)" />
+              <AppIcon name="CheckCircle" :size="20" color="var(--on-surface-brand-accent)" />
               <span class="font-ar">محتوى معتمد لجميع المراحل</span>
             </li>
           </ul>
@@ -53,7 +53,7 @@ import AppIcon from '@/components/common/AppIcon.vue';
 }
 
 .auth-decoration {
-  background: linear-gradient(135deg, var(--color-navy) 0%, var(--color-navy-dark) 100%);
+  background: var(--gradient-brand);
   padding: var(--space-3xl);
   display: flex;
   align-items: center;
@@ -70,7 +70,7 @@ import AppIcon from '@/components/common/AppIcon.vue';
   right: -30%;
   width: 600px;
   height: 600px;
-  background: radial-gradient(circle, rgba(244, 168, 37, 0.12) 0%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-action) 12%, transparent) 0%, transparent 70%);
   border-radius: 50%;
 }
 
@@ -88,23 +88,23 @@ import AppIcon from '@/components/common/AppIcon.vue';
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  color: var(--color-white);
+  color: var(--logo-main);
 }
 
 .brand-text {
-  font-size: 1.75rem;
+  font-size: var(--text-h1);
   font-weight: var(--weight-bold);
 }
 
 .decoration-title {
-  font-size: 2.5rem;
+  font-size: var(--text-display);
   line-height: 1.2;
   margin-bottom: var(--space-md);
 }
 
 .decoration-desc {
   font-size: var(--text-body-lg);
-  color: var(--color-gray-300);
+  color: var(--on-surface-brand-muted);
   margin-bottom: var(--space-xl);
 }
 
@@ -118,7 +118,7 @@ import AppIcon from '@/components/common/AppIcon.vue';
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  color: var(--color-gray-100);
+  color: var(--on-surface-brand);
 }
 
 .auth-form-area {
@@ -136,4 +136,6 @@ import AppIcon from '@/components/common/AppIcon.vue';
     display: none;
   }
 }
+.auth-decoration { --logo-main: var(--on-surface-brand); --logo-accent: var(--on-surface-brand-accent); }
+.auth-decoration .brand-accent { color: var(--on-surface-brand-accent); }
 </style>

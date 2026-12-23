@@ -1,3 +1,4 @@
+import { onColor } from '@/lib/onColor';
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { audit } from '@/lib/audit';
@@ -21,8 +22,6 @@ export interface PlatformSettings {
     faviconUrl: string;
     primaryColor: string;
     goldColor: string;
-    navyColor: string;
-    navyDarkColor: string;
   };
   seo: {
     defaultTitle: string;
@@ -60,10 +59,8 @@ const defaults: PlatformSettings = {
   branding: {
     logoUrl: '',
     faviconUrl: '',
-    primaryColor: '#1E3A5F',
-    goldColor: '#F4A825',
-    navyColor: '#1E3A5F',
-    navyDarkColor: '#152D4A'
+    primaryColor: '#2457C5',
+    goldColor: '#F5AA00'
   },
   seo: {
     defaultTitle: 'إديو نور — منصتك التعليمية',
@@ -95,12 +92,30 @@ const defaults: PlatformSettings = {
   }
 };
 
+/** ألوان الهوية القديمة المحفوظة تعني أن المستخدم لم يغيّرها */
+const LEGACY_PRIMARY = '#1e3a5f';
+const LEGACY_HIGHLIGHT = '#f4a825';
+
+function mergeBranding(saved?: Partial<PlatformSettings['branding']>): PlatformSettings['branding'] {
+  const branding = { ...defaults.branding, ...saved } as PlatformSettings['branding'] &
+    Record<string, unknown>;
+  delete branding.navyColor;
+  delete branding.navyDarkColor;
+  if (branding.primaryColor?.toLowerCase() === LEGACY_PRIMARY) {
+    branding.primaryColor = defaults.branding.primaryColor;
+  }
+  if (branding.goldColor?.toLowerCase() === LEGACY_HIGHLIGHT) {
+    branding.goldColor = defaults.branding.goldColor;
+  }
+  return branding;
+}
+
 function mergeSettings(saved: Partial<PlatformSettings>): PlatformSettings {
   return {
     ...defaults,
     ...saved,
     general: { ...defaults.general, ...saved.general },
-    branding: { ...defaults.branding, ...saved.branding },
+    branding: mergeBranding(saved.branding),
     seo: { ...defaults.seo, ...saved.seo },
     integrations: { ...defaults.integrations, ...saved.integrations },
     features: { ...defaults.features, ...saved.features },
@@ -199,10 +214,19 @@ export const useAdminSettingsStore = defineStore('adminSettings', () => {
   }
 
   function applyBranding() {
-    const { goldColor, navyColor, navyDarkColor } = settings.value.branding;
-    if (navyColor) document.documentElement.style.setProperty('--color-navy', navyColor);
-    if (goldColor) document.documentElement.style.setProperty('--color-gold', goldColor);
-    if (navyDarkColor) document.documentElement.style.setProperty('--color-navy-dark', navyDarkColor);
+    const { primaryColor, goldColor } = settings.value.branding;
+    const style = document.documentElement.style;
+    // القيمة الافتراضية لا تُكتب inline حتى يحتفظ الوضع الداكن بدرجته
+    const custom = (value: string, fallback: string) =>
+      !!value && value.toLowerCase() !== fallback.toLowerCase();
+    const set = (name: string, value: string | null) => {
+      if (value) style.setProperty(name, value);
+      else style.removeProperty(name);
+    };
+    const primary = custom(primaryColor, defaults.branding.primaryColor) ? primaryColor : null;
+    set('--brand-primary', primary);
+    set('--brand-on-primary', primary && onColor(primary));
+    set('--brand-highlight', custom(goldColor, defaults.branding.goldColor) ? goldColor : null);
   }
 
   function init() {

@@ -55,26 +55,26 @@ const stats = computed(() => [
     label: 'نسبة الإتقان',
     value: `${historySummary.value?.masteryPct ?? 0}%`,
     icon: 'Target',
-    color: 'var(--color-gold)',
+    color: 'var(--text-link)',
     delta: historySummary.value ? `${historySummary.value.correct} إجابة صحيحة` : undefined
   },
   {
     label: 'أسئلة محلولة',
     value: historySummary.value?.answered ?? 0,
     icon: 'ListChecks',
-    color: 'var(--color-success)'
+    color: 'var(--text-success)'
   },
   {
     label: 'أخطاء للمراجعة',
     value: historySummary.value?.wrong ?? 0,
     icon: 'AlertCircle',
-    color: 'var(--color-error)'
+    color: 'var(--text-error)'
   },
   {
     label: 'المواد المتاحة',
     value: mySubjects.value.length,
     icon: 'BookOpen',
-    color: 'var(--color-teal)'
+    color: 'var(--text-link)'
   }
 ]);
 
@@ -164,7 +164,7 @@ const subjectProgress = computed(() => {
 
         <section v-if="user.role === 'student' && weaknessAlerts.length > 0" class="weakness-card">
           <div class="weakness-card-head">
-            <h2 class="font-ar text-navy">
+            <h2 class="font-ar text-brand">
               <AppIcon name="AlertTriangle" :size="20" color="var(--color-error)" />
               <span>نقاط تحتاج مراجعة</span>
             </h2>
@@ -194,14 +194,38 @@ const subjectProgress = computed(() => {
         </div>
 
         <div v-if="user.role === 'student'" class="quick-links font-ar">
-          <RouterLink to="/practice" class="ql">كوّن اختبار</RouterLink>
-          <RouterLink to="/my-attempts" class="ql">محاولاتي</RouterLink>
-          <RouterLink to="/my-mistakes" class="ql">بنك أخطائي</RouterLink>
-          <RouterLink to="/certificates" class="ql">شهاداتي</RouterLink>
-          <RouterLink to="/pricing" class="ql">الاشتراكات وتفعيل كود</RouterLink>
-          <RouterLink to="/my-notes" class="ql">ملاحظاتي</RouterLink>
-          <RouterLink to="/leaderboard" class="ql">المتصدرون</RouterLink>
-          <RouterLink to="/study-plan" class="ql">خطتي الدراسية</RouterLink>
+          <RouterLink to="/practice" class="quick-tile">
+            <span class="quick-tile__icon"><AppIcon name="SlidersHorizontal" :size="20" /></span>
+            <span>كوّن اختبار</span>
+          </RouterLink>
+          <RouterLink to="/my-attempts" class="quick-tile">
+            <span class="quick-tile__icon"><AppIcon name="History" :size="20" /></span>
+            <span>محاولاتي</span>
+          </RouterLink>
+          <RouterLink to="/my-mistakes" class="quick-tile">
+            <span class="quick-tile__icon"><AppIcon name="AlertTriangle" :size="20" /></span>
+            <span>بنك أخطائي</span>
+          </RouterLink>
+          <RouterLink to="/certificates" class="quick-tile">
+            <span class="quick-tile__icon"><AppIcon name="Award" :size="20" /></span>
+            <span>شهاداتي</span>
+          </RouterLink>
+          <RouterLink to="/pricing" class="quick-tile">
+            <span class="quick-tile__icon"><AppIcon name="Crown" :size="20" /></span>
+            <span>الاشتراكات وتفعيل كود</span>
+          </RouterLink>
+          <RouterLink to="/my-notes" class="quick-tile">
+            <span class="quick-tile__icon"><AppIcon name="FileText" :size="20" /></span>
+            <span>ملاحظاتي</span>
+          </RouterLink>
+          <RouterLink to="/leaderboard" class="quick-tile">
+            <span class="quick-tile__icon"><AppIcon name="Trophy" :size="20" /></span>
+            <span>المتصدرون</span>
+          </RouterLink>
+          <RouterLink to="/study-plan" class="quick-tile">
+            <span class="quick-tile__icon"><AppIcon name="Target" :size="20" /></span>
+            <span>خطتي الدراسية</span>
+          </RouterLink>
         </div>
 
         <div class="widgets-row">
@@ -223,7 +247,7 @@ const subjectProgress = computed(() => {
 
 <style scoped>
 .dashboard-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
 }
 
 .dashboard-grid {
@@ -242,7 +266,7 @@ const subjectProgress = computed(() => {
 .weakness-card {
   background: var(--bg-card);
   border: 1px solid color-mix(in srgb, var(--color-error) 30%, var(--border-color));
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-lg);
   display: flex;
   flex-direction: column;
@@ -276,7 +300,7 @@ const subjectProgress = computed(() => {
   gap: var(--space-md);
   flex-wrap: wrap;
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--bg-section);
 }
 
@@ -299,18 +323,20 @@ const subjectProgress = computed(() => {
 }
 
 .practice-now-link {
-  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: var(--space-md);
   border-radius: var(--radius-full);
-  background: var(--color-navy);
-  color: var(--color-white);
-  font-size: var(--text-caption);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
-  text-decoration: none;
   white-space: nowrap;
 }
 
 .practice-now-link:hover {
-  opacity: 0.92;
+  background: var(--color-action-hover);
 }
 
 .widgets-row {
@@ -323,17 +349,17 @@ const subjectProgress = computed(() => {
   display: grid;
   grid-template-columns: minmax(220px, 320px) 1fr;
   gap: var(--space-md);
-  align-items: start;
+  align-items: stretch;
 }
 
 .quick-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-lg);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
 }
 
 .ql {
-  color: var(--color-teal);
+  color: var(--text-link);
   font-weight: var(--weight-semibold);
   text-decoration: none;
 }
@@ -363,5 +389,47 @@ const subjectProgress = computed(() => {
   .gamify-row {
     grid-template-columns: 1fr;
   }
+}
+
+.quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-md) var(--space-xs);
+  text-align: center;
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+}
+
+.quick-tile:hover {
+  border-color: var(--color-selected-border);
+  color: var(--text-link);
+}
+
+.quick-tile__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tint-brand);
+  color: var(--text-link);
+}
+
+.ql,
+.weakness-card-head .ql {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+@media (max-width: 768px) {
+  .quick-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

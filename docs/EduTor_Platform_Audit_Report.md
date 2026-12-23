@@ -664,7 +664,7 @@ Edu_Nor/
 | Notifications | `Notification` |
 | Audit events | `AuditLog` |
 | Platform settings | `Setting`, `AdminSnapshot` |
-| Learner export CSV | `data/csv/learners_export.csv` on register |
+| Learner export CSV | `data/csv/private/learners_export.csv` on register (git-ignored) |
 
 ### 8.2 Metrics tracked
 

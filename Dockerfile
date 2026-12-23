@@ -43,6 +43,8 @@ WORKDIR /repo
 ENV NODE_ENV=production
 ENV PORT=8080
 ENV SERVE_STATIC_DIR=/repo/app/dist
+# Cloud Run puts exactly one trusted proxy in front of the container (use 2 behind a load balancer)
+ENV TRUST_PROXY_HOPS=1
 
 COPY --from=server-build /repo/server/node_modules ./server/node_modules
 COPY --from=server-build /repo/server/package*.json ./server/

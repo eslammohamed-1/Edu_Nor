@@ -53,7 +53,7 @@ onMounted(() => {
   <div class="certificates-page container">
     <header class="page-head">
       <div>
-        <h1 class="font-ar text-navy">شهاداتي</h1>
+        <h1 class="font-ar text-brand">شهاداتي</h1>
         <p class="font-ar text-secondary">
           الشهادات المعتمدة التي حصلت عليها عند اجتياز الاختبارات الرسمية.
         </p>
@@ -72,8 +72,8 @@ onMounted(() => {
     </div>
 
     <div v-else-if="certificates.length === 0" class="state-card">
-      <AppIcon name="Award" :size="48" color="var(--color-gold)" />
-      <h2 class="font-ar text-navy">لا توجد شهادات بعد</h2>
+      <AppIcon name="Award" :size="48" color="var(--color-highlight)" />
+      <h2 class="font-ar text-brand">لا توجد شهادات بعد</h2>
       <p class="font-ar text-secondary">
         اجتز أحد الاختبارات الرسمية لتحصل على شهادة رقمية موثّقة يمكنك مشاركتها.
       </p>
@@ -84,14 +84,14 @@ onMounted(() => {
       <article v-for="cert in certificates" :key="cert.id" class="cert-card">
         <div class="cert-card-top">
           <div class="cert-icon">
-            <AppIcon name="Award" :size="28" color="var(--color-gold)" />
+            <AppIcon name="Award" :size="28" color="var(--color-highlight)" />
           </div>
           <AppBadge :variant="cert.signatureValid ? 'success' : 'warning'">
             {{ cert.signatureValid ? 'توقيع موثّق' : 'قيد التحقق' }}
           </AppBadge>
         </div>
 
-        <h3 class="font-ar text-navy">{{ cert.title }}</h3>
+        <h3 class="font-ar text-brand">{{ cert.title }}</h3>
         <p v-if="cert.subjectName" class="font-ar text-secondary cert-subject">
           {{ cert.subjectName }}
         </p>
@@ -110,7 +110,7 @@ onMounted(() => {
 
 <style scoped>
 .certificates-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 1040px;
   margin: 0 auto;
 }
@@ -126,7 +126,7 @@ onMounted(() => {
 
 .page-head h1 {
   font-size: var(--text-h1);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-xxs);
 }
 
 .state-card {
@@ -139,7 +139,7 @@ onMounted(() => {
   padding: var(--space-3xl) var(--space-lg);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
 }
 
 .state-card--error {
@@ -155,7 +155,7 @@ onMounted(() => {
 .cert-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-xl);
   display: flex;
   flex-direction: column;
@@ -173,8 +173,8 @@ onMounted(() => {
 .cert-icon {
   width: 48px;
   height: 48px;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-gold) 15%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-highlight) 15%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;

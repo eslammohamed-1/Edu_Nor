@@ -49,12 +49,13 @@ services:
       SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-EduNorSuper2026!}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Set to 1 only when every request reaches the API through nginx (/api) and port 3001 is not public
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-0}
       ENABLE_API_DOCS: ${ENABLE_API_DOCS:-true}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:8080}
       SKIP_BREACH_CHECK: ${SKIP_BREACH_CHECK:-1}
       SEED_ON_START: ${SEED_ON_START:-true}
       CSV_DATA_DIR: ${CSV_DATA_DIR:-/repo/data/csv}
-      QUESTION_BANK_ROOT: ${QUESTION_BANK_ROOT:-/repo/data/question-bank}
       S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
       S3_BUCKET: ${S3_BUCKET:-edunor}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minio}

@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type { QuizAttempt, QuizAttemptAnswer } from '@prisma/client';
 import { signAccessToken } from '../lib/tokens.js';
 import { findLearnerQuizById } from '../lib/quiz-content.js';
+import { ensureQuizRow } from '../lib/sync-quizzes-relational.js';
 import { awardQuizPass } from '../lib/gamification.js';
 import { tryIssueQuizPassCertificate } from '../lib/certificates.js';
 import { prismaMock, resetPrismaMock } from './utils/prismaMock.js';
@@ -15,6 +16,11 @@ vi.mock('../db.js', () => ({
 
 vi.mock('../lib/quiz-content.js', () => ({
   findLearnerQuizById: vi.fn()
+}));
+
+vi.mock('../lib/sync-quizzes-relational.js', () => ({
+  ensureQuizRow: vi.fn(() => Promise.resolve()),
+  saveAdminQuizzes: vi.fn()
 }));
 
 vi.mock('../lib/gamification.js', () => ({
@@ -54,6 +60,7 @@ function baseAttempt(overrides: Partial<QuizAttempt> & { answers?: QuizAttemptAn
     id: 'att-1',
     userId: STUDENT_ID,
     quizId: QUIZ_ID,
+    mode: 'exam',
     startedAt: new Date('2026-01-01T12:00:00.000Z'),
     finishedAt: null,
     score: null,
@@ -154,6 +161,11 @@ describe('quiz attempts routes (supertest)', () => {
     expect(res.status).toBe(201);
     expect(res.body.attemptId).toBe('new-att');
     expect(res.body.quizId).toBe(QUIZ_ID);
+    // QuizAttempt.quizId is a foreign key: the Quiz row must exist before the attempt is created
+    expect(vi.mocked(ensureQuizRow)).toHaveBeenCalledWith(QUIZ_ID);
+    expect(vi.mocked(ensureQuizRow).mock.invocationCallOrder[0]).toBeLessThan(
+      prismaMock.quizAttempt.create.mock.invocationCallOrder[0]!
+    );
   });
 
   it('PATCH .../answer returns 404 for wrong owner', async () => {
@@ -309,7 +321,17 @@ describe('quiz attempts routes (supertest)', () => {
     await vi.waitFor(() => {
       expect(vi.mocked(awardQuizPass)).toHaveBeenCalled();
     });
-    expect(vi.mocked(tryIssueQuizPassCertificate)).toHaveBeenCalled();
+    expect(vi.mocked(tryIssueQuizPassCertificate)).toHaveBeenCalledTimes(1);
+
+    // نفس الاختبار في وضع التدريب: نجاح بدون شهادة
+    prismaMock.quizAttempt.findUnique.mockResolvedValue(
+      baseAttempt({ mode: 'practice', answers: [ans] })
+    );
+    const practice = await supertest(app.server)
+      .post('/api/v1/quiz-attempts/att-1/submit')
+      .set('Authorization', `Bearer ${bearer}`);
+    expect(practice.body.passed).toBe(true);
+    expect(vi.mocked(tryIssueQuizPassCertificate)).toHaveBeenCalledTimes(1);
   });
 
   it('PATCH .../answer returns 409 ATTEMPT_EXPIRED when exam timer elapsed', async () => {

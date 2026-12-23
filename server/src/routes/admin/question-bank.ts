@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { preRequireSuperAdmin } from '../../lib/guards.js';
 import { writeAuditLog } from '../../lib/audit.js';
+import { loadPlacementLookup, placeQuestion } from '../../lib/question-placement.js';
 import { buildCsvText, buildXlsxBuffer, parseCsvText, parseXlsxBuffer } from '../../lib/spreadsheet.js';
 import {
   importDefaultsSchema,
@@ -106,20 +107,12 @@ const importBodySchema = z.object({
   defaults: importDefaultsSchema.optional()
 });
 
-async function validateForeignKeysSingle(rec: NormalizedQuestionBankRecord): Promise<string | null> {
+async function placeSingleQuestion(rec: NormalizedQuestionBankRecord): Promise<string | null> {
   if (rec.subjectId) {
     const subj = await prisma.subject.findUnique({ where: { id: rec.subjectId }, select: { id: true } });
     if (!subj) return `المادة غير موجودة: ${rec.subjectId}`;
   }
-  if (rec.chapterId) {
-    const ch = await prisma.chapter.findUnique({ where: { id: rec.chapterId }, select: { id: true } });
-    if (!ch) return `الوحدة غير موجودة: ${rec.chapterId}`;
-  }
-  if (rec.lessonId) {
-    const les = await prisma.lesson.findUnique({ where: { id: rec.lessonId }, select: { id: true } });
-    if (!les) return `الدرس غير موجود: ${rec.lessonId}`;
-  }
-  return null;
+  return placeQuestion(rec, await loadPlacementLookup([rec]))[0]?.message ?? null;
 }
 
 export const adminQuestionBankRoutes: FastifyPluginAsync = async (app) => {
@@ -234,8 +227,8 @@ export const adminQuestionBankRoutes: FastifyPluginAsync = async (app) => {
         errors: result.errors
       });
     }
-    const fkErr = await validateForeignKeysSingle(result.data);
-    if (fkErr) return reply.status(400).send({ error: fkErr });
+    const placeErr = await placeSingleQuestion(result.data);
+    if (placeErr) return reply.status(400).send({ error: placeErr });
 
     const created = await prisma.questionBankItem.create({
       data: {
@@ -291,8 +284,8 @@ export const adminQuestionBankRoutes: FastifyPluginAsync = async (app) => {
         errors: result.errors
       });
     }
-    const fkErr = await validateForeignKeysSingle(result.data);
-    if (fkErr) return reply.status(400).send({ error: fkErr });
+    const placeErr = await placeSingleQuestion(result.data);
+    if (placeErr) return reply.status(400).send({ error: placeErr });
 
     const updated = await prisma.questionBankItem.update({
       where: { id },
@@ -467,30 +460,7 @@ export const adminQuestionBankRoutes: FastifyPluginAsync = async (app) => {
       candidates.push({ rowNum, record: res.data });
     }
 
-    // Bulk validate referenced chapterIds / lessonIds against DB
-    const chapterIds = [
-      ...new Set(candidates.map((c) => c.record.chapterId).filter((v): v is string => Boolean(v)))
-    ];
-    const lessonIds = [
-      ...new Set(candidates.map((c) => c.record.lessonId).filter((v): v is string => Boolean(v)))
-    ];
-    const existingChapterIds = new Set<string>();
-    const existingLessonIds = new Set<string>();
-
-    if (chapterIds.length > 0) {
-      const found = (await prisma.chapter.findMany({
-        where: { id: { in: chapterIds } },
-        select: { id: true }
-      })) ?? [];
-      for (const f of found) existingChapterIds.add(f.id);
-    }
-    if (lessonIds.length > 0) {
-      const found = (await prisma.lesson.findMany({
-        where: { id: { in: lessonIds } },
-        select: { id: true }
-      })) ?? [];
-      for (const f of found) existingLessonIds.add(f.id);
-    }
+    const lookup = await loadPlacementLookup(candidates.map((c) => c.record));
 
     const validItems: NormalizedQuestionBankRecord[] = [];
     for (const c of candidates) {
@@ -502,19 +472,8 @@ export const adminQuestionBankRoutes: FastifyPluginAsync = async (app) => {
           message: `المادة غير موجودة: ${c.record.subjectId}`
         });
       }
-      if (c.record.chapterId && !existingChapterIds.has(c.record.chapterId)) {
-        rowErrors.push({
-          row: c.rowNum,
-          field: 'chapterId',
-          message: `الوحدة غير موجودة: ${c.record.chapterId}`
-        });
-      }
-      if (c.record.lessonId && !existingLessonIds.has(c.record.lessonId)) {
-        rowErrors.push({
-          row: c.rowNum,
-          field: 'lessonId',
-          message: `الدرس غير موجود: ${c.record.lessonId}`
-        });
+      if (rowErrors.length === 0) {
+        for (const e of placeQuestion(c.record, lookup)) rowErrors.push({ row: c.rowNum, ...e });
       }
       if (rowErrors.length > 0) {
         errors.push(...rowErrors);

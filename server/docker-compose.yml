@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: edunor
       POSTGRES_DB: edunor
     ports:
-      - '5432:5432'
+      - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - edunor_pgdata:/var/lib/postgresql/data
 
@@ -19,8 +19,8 @@ services:
       MINIO_ROOT_USER: minio
       MINIO_ROOT_PASSWORD: minio12345
     ports:
-      - '9000:9000'
-      - '9001:9001'
+      - '${MINIO_PORT:-9000}:9000'
+      - '${MINIO_CONSOLE_PORT:-9001}:9001'
     volumes:
       - edunor_minio:/data
 

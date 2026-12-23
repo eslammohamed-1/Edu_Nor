@@ -148,16 +148,16 @@ const headline = computed(() => {
   display: inline-block;
   font-size: var(--text-body-sm);
   font-weight: var(--weight-semibold);
-  color: var(--color-gold);
+  color: var(--text-link);
   padding: var(--space-xxs) var(--space-sm);
-  background-color: rgba(244, 168, 37, 0.12);
+  background-color: var(--tint-brand);
   border-radius: var(--radius-full);
   align-self: flex-start;
 }
 
 .question-text {
   font-size: var(--text-h3);
-  color: var(--color-navy);
+  color: var(--text-brand);
   line-height: var(--leading-snug);
   font-weight: var(--weight-bold);
 }

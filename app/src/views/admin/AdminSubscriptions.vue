@@ -267,11 +267,27 @@ async function handleApproveOrder(id: string) {
   }
 }
 
-async function handleRejectOrder(id: string) {
+const revokeOrderDialog = reactive({ open: false, id: '', userName: '', planName: '' });
+
+function confirmRevokeOrder(o: AdminPaymentOrderItem) {
+  Object.assign(revokeOrderDialog, {
+    open: true,
+    id: o.id,
+    userName: o.userName,
+    planName: o.planName
+  });
+}
+
+async function handleRevokeOrder() {
+  revokeOrderDialog.open = false;
+  await handleRejectOrder(revokeOrderDialog.id, 'تم إلغاء الاشتراك وإشعار الطالب');
+}
+
+async function handleRejectOrder(id: string, successMessage = 'تم رفض الطلب وإشعار الطالب') {
   orderBusyId.value = id;
   try {
     await rejectAdminPaymentOrder(id);
-    toast.success('تم رفض الطلب وإشعار الطالب');
+    toast.success(successMessage);
     orders.value = await fetchAdminPaymentOrders(orderStatusFilter.value || undefined);
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'تعذّر رفض الطلب');
@@ -508,6 +524,15 @@ onMounted(() => {
                       رفض
                     </button>
                   </template>
+                  <button
+                    v-else-if="o.status === 'paid'"
+                    type="button"
+                    class="mini-btn mini-btn--danger"
+                    :disabled="orderBusyId === o.id"
+                    @click="confirmRevokeOrder(o)"
+                  >
+                    إلغاء الاشتراك
+                  </button>
                   <span v-else class="muted">—</span>
                 </td>
               </tr>
@@ -571,6 +596,16 @@ onMounted(() => {
     </AppModal>
 
     <ConfirmDialog
+      :open="revokeOrderDialog.open"
+      title="إلغاء اشتراك مدفوع"
+      :message="`هل تريد إلغاء باقة «${revokeOrderDialog.planName}» للطالب ${revokeOrderDialog.userName}؟ المبلغ المدفوع لا يرجع تلقائيًا.`"
+      confirm-label="إلغاء الاشتراك"
+      :danger="true"
+      @confirm="handleRevokeOrder"
+      @cancel="revokeOrderDialog.open = false"
+    />
+
+    <ConfirmDialog
       :open="deletePlanDialog.open"
       title="حذف الباقة"
       :message="`هل تريد حذف باقة «${deletePlanDialog.name}»؟`"
@@ -585,37 +620,37 @@ onMounted(() => {
 <style scoped>
 .admin-subs { display: flex; flex-direction: column; gap: var(--space-lg); }
 .page-header h2 { font-size: var(--text-h2); color: var(--text-primary); }
-.page-sub { color: var(--text-muted); font-size: 0.875rem; margin-top: 2px; }
-.offline-note { display: flex; align-items: center; gap: 0.5rem; padding: var(--space-lg); border-radius: var(--radius-xl); background: color-mix(in srgb, var(--color-warning, #f59e0b) 12%, transparent); }
+.page-sub { color: var(--text-muted); font-size: var(--text-body-sm); margin-top: 2px; }
+.offline-note { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-lg); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-warning) 12%, transparent); }
 
-.tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; padding: 4px; background: var(--bg-section); border-radius: var(--radius-lg); }
-.tab-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 1rem; border: none; background: transparent; border-radius: var(--radius-md); cursor: pointer; font-size: 0.875rem; color: var(--text-secondary); }
-.tab-btn.active { background: var(--bg-card); color: var(--color-navy); font-weight: 700; box-shadow: var(--shadow-sm); }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: var(--space-xxs); background: var(--bg-section); border-radius: var(--radius-md); }
+.tab-btn { display: inline-flex; align-items: center; gap: 6px; padding: var(--space-xs) var(--space-md); border: none; background: transparent; border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-body-sm); color: var(--text-secondary); }
+.tab-btn.active { background: var(--bg-card); color: var(--text-link); font-weight: 700; box-shadow: var(--shadow-sm); }
 
-.panel { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-xl); padding: var(--space-xl); display: flex; flex-direction: column; gap: var(--space-md); }
+.panel { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--space-xl); display: flex; flex-direction: column; gap: var(--space-md); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap; }
 .panel-end { display: flex; justify-content: flex-end; }
 .provider-badges { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
-.sub-box { padding: var(--space-md); background: var(--bg-section); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: var(--space-md); }
+.sub-box { padding: var(--space-md); background: var(--bg-section); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: var(--space-md); }
 .row-gap { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
 
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-sm); }
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-sm); }
 @media (max-width: 768px) { .grid-2, .grid-4 { grid-template-columns: 1fr; } }
 
-.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
-.f-input, .f-select, .f-textarea { padding: 0.5rem 0.75rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-section); color: var(--text-primary); width: 100%; }
-.check-row { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; cursor: pointer; }
+.field { display: flex; flex-direction: column; gap: var(--space-xxs); font-size: var(--text-caption); font-weight: 600; color: var(--text-secondary); }
+.f-input, .f-select, .f-textarea { padding: var(--space-xs) var(--space-sm); border: 1px solid var(--border-color); border-radius: var(--radius-sm); background-color: var(--bg-section); color: var(--text-primary); width: 100%; }
+.check-row { display: inline-flex; align-items: center; gap: var(--space-xs); font-size: var(--text-body-sm); cursor: pointer; }
 .empty { text-align: center; padding: var(--space-xl); color: var(--text-muted); }
-.muted { font-size: 0.75rem; color: var(--text-muted); }
+.muted { font-size: var(--text-caption); color: var(--text-muted); }
 
 .table-scroll { overflow-x: auto; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.data-table th, .data-table td { padding: 0.75rem; border-bottom: 1px solid var(--border-color); text-align: start; vertical-align: top; }
-.data-table th { background: var(--bg-section); color: var(--text-secondary); font-size: 0.8rem; }
-.row-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-.mini-btn { padding: 0.3rem 0.65rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-section); cursor: pointer; font-size: 0.8rem; font-weight: 600; }
-.mini-btn--ok { border-color: var(--color-success); color: var(--color-success); }
-.mini-btn--danger { border-color: var(--color-error); color: var(--color-error); }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--text-body-sm); }
+.data-table th, .data-table td { padding: var(--space-sm); border-bottom: 1px solid var(--border-color); text-align: start; vertical-align: top; }
+.data-table th { background: var(--bg-section); color: var(--text-secondary); font-size: var(--text-caption); }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.mini-btn { padding: var(--space-xxs) var(--space-sm); border-radius: var(--radius-full); border: 1px solid var(--border-color); background: var(--bg-section); cursor: pointer; font-size: var(--text-caption); font-weight: 600; }
+.mini-btn--ok { border-color: var(--color-success); color: var(--text-success); }
+.mini-btn--danger { border-color: var(--color-error); color: var(--text-error); }
 .modal-form { display: flex; flex-direction: column; gap: var(--space-md); }
 </style>

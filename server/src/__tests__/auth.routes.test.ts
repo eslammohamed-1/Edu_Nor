@@ -170,16 +170,7 @@ describe('auth routes (supertest)', () => {
       createdAt: new Date(),
       user: dbUser
     } as never);
-    prismaMock.refreshToken.delete.mockResolvedValue({} as never);
-    prismaMock.refreshToken.create.mockResolvedValue({
-      id: 'rt-new',
-      tokenHash: 'z',
-      userId: dbUser.id,
-      expiresAt: new Date(),
-      ip: null,
-      userAgent: null,
-      createdAt: new Date()
-    } as never);
+    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 });
 
     const res = await supertest(app.server)
       .post('/api/v1/auth/refresh')
@@ -188,6 +179,118 @@ describe('auth routes (supertest)', () => {
     expect(res.status).toBe(200);
     expect(res.body.accessToken).toBeTruthy();
     expect(res.body.user?.id).toBe(dbUser.id);
+  });
+
+  it('POST /refresh refuses a token that was used or revoked at the same moment', async () => {
+    const plain = 'plain-refresh-token-value-min-length-ok-123456';
+    prismaMock.refreshToken.findUnique.mockResolvedValue({
+      id: 'rt-old',
+      tokenHash: hashRefreshToken(plain),
+      userId: 'user-1',
+      expiresAt: new Date(Date.now() + 86_400_000),
+      user: mockUser()
+    } as never);
+    prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 0 });
+
+    const res = await supertest(app.server)
+      .post('/api/v1/auth/refresh')
+      .send({ refreshToken: plain });
+
+    expect(res.status).toBe(401);
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
+  it('changing the password ends every session and keeps this device signed in', async () => {
+    const token = signAccessToken({ sub: 'user-1', role: 'student' }, process.env.JWT_SECRET!, 900);
+    prismaMock.user.findUnique.mockResolvedValue(
+      mockUser({ passwordHash: await hashPassword(TEST_PASSWORD) })
+    );
+    const next = 'Zq7!violet-Harbor';
+    const res = await supertest(app.server)
+      .post('/api/v1/me/change-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ currentPassword: TEST_PASSWORD, newPassword: next, confirmNewPassword: next });
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    expect(prismaMock.refreshToken.create).toHaveBeenCalledTimes(1);
+    expect(String(res.headers['set-cookie'])).toContain('edunor_refresh=');
+  });
+
+  it('password reset ends sessions, and a link used twice at once works once', async () => {
+    const row = {
+      id: 'pr-1',
+      userId: 'user-1',
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      user: mockUser()
+    };
+    prismaMock.passwordResetToken.findUnique.mockResolvedValue(row as never);
+    prismaMock.passwordResetToken.updateMany.mockResolvedValueOnce({ count: 1 });
+    const body = {
+      token: 'reset-token-long-enough',
+      password: 'Zq7!violet-Harbor',
+      confirmPassword: 'Zq7!violet-Harbor'
+    };
+    const first = await supertest(app.server).post('/api/v1/auth/reset').send(body);
+    expect(first.status).toBe(200);
+    expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+
+    prismaMock.passwordResetToken.updateMany.mockResolvedValueOnce({ count: 0 });
+    const second = await supertest(app.server).post('/api/v1/auth/reset').send(body);
+    expect(second.status).toBe(400);
+    expect(prismaMock.user.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('wrong 2FA codes count towards the account lock, and the password step does not reset it', async () => {
+    lockoutMocks();
+    const admin = {
+      ...mockUser({ role: 'super_admin', passwordHash: await hashPassword(TEST_PASSWORD) }),
+      twoFactor: { enabled: true, secret: 'JBSWY3DPEHPK3PXP', recoveryHashesJson: '[]' }
+    };
+    prismaMock.user.findUnique.mockResolvedValue(admin as never);
+
+    const login = await supertest(app.server)
+      .post('/api/v1/auth/login')
+      .send({ email: admin.email, password: TEST_PASSWORD });
+    expect(login.body.requires2fa).toBe(true);
+    expect(prismaMock.loginAttempt.deleteMany).not.toHaveBeenCalled();
+
+    prismaMock.loginAttempt.count.mockResolvedValue(5);
+    const attempt = { twoFactorTicket: login.body.twoFactorTicket, code: 'abcdef' };
+    const wrong = await supertest(app.server).post('/api/v1/auth/2fa/verify').send(attempt);
+    expect(wrong.status).toBe(401);
+    expect(prismaMock.accountLockout.upsert).toHaveBeenCalled();
+
+    prismaMock.accountLockout.findUnique.mockResolvedValue({
+      emailNorm: admin.email,
+      lockedUntil: new Date(Date.now() + 60_000)
+    } as never);
+    const locked = await supertest(app.server).post('/api/v1/auth/2fa/verify').send(attempt);
+    expect(locked.status).toBe(423);
+  });
+
+  it('2FA cannot be re-set up while enabled without disabling it first', async () => {
+    const token = signAccessToken({ sub: 'user-1', role: 'super_admin' }, process.env.JWT_SECRET!, 900);
+    prismaMock.user.findUnique.mockResolvedValue({
+      ...mockUser({ role: 'super_admin' }),
+      twoFactor: { enabled: true }
+    } as never);
+    const res = await supertest(app.server)
+      .post('/api/v1/auth/2fa/setup')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(409);
+    expect(prismaMock.userTwoFactor.upsert).not.toHaveBeenCalled();
+  });
+
+  it('sends security headers that still allow lesson videos', async () => {
+    const res = await supertest(app.server).get('/api/v1/auth/csrf');
+    const csp = String(res.headers['content-security-policy']);
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toMatch(/frame-src [^;]*https:\/\/www\.youtube\.com/);
+    expect(csp).not.toContain('upgrade-insecure-requests');
+    expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
 
   it('POST /logout returns ok and deletes refresh row when token provided', async () => {

@@ -16,7 +16,7 @@ const getIcon = (type: string) => {
 
 <template>
   <Teleport to="body">
-    <div class="toast-container">
+    <div class="toast-container" role="status" aria-live="polite">
       <TransitionGroup name="toast-list">
         <div
           v-for="toast in toasts"
@@ -24,9 +24,9 @@ const getIcon = (type: string) => {
           class="toast-item shadow-lg"
           :class="[`toast--${toast.type}`]"
         >
-          <AppIcon :name="getIcon(toast.type)" :size="20" class="toast-icon" />
+          <AppIcon :name="getIcon(toast.type)" :size="24" class="toast-icon" />
           <span class="toast-message font-ar">{{ toast.message }}</span>
-          <button class="close-btn" @click="removeToast(toast.id)">
+          <button class="close-btn" type="button" aria-label="إغلاق" @click="removeToast(toast.id)">
             <AppIcon name="X" :size="16" />
           </button>
         </div>
@@ -41,6 +41,7 @@ const getIcon = (type: string) => {
   top: var(--space-xl);
   left: 50%;
   transform: translateX(-50%);
+  width: min(547px, 100vw - 32px);
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
@@ -50,35 +51,39 @@ const getIcon = (type: string) => {
 
 .toast-item {
   pointer-events: auto;
-  min-width: 300px;
-  max-width: 450px;
   background-color: var(--bg-card);
-  padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-lg);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  border-left: 4px solid transparent;
+  gap: var(--space-sm);
 }
+
+.toast-icon { flex-shrink: 0; }
 
 .toast-message {
   flex: 1;
-  font-size: var(--text-body-sm);
-  font-weight: var(--weight-medium);
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
   color: var(--text-primary);
 }
 
-.toast--success { border-left-color: var(--color-success); }
-.toast--error { border-left-color: var(--color-error); }
-.toast--warning { border-left-color: var(--color-warning); }
-.toast--info { border-left-color: var(--color-info); }
-
-.toast--success .toast-icon { color: var(--color-success); }
-.toast--error .toast-icon { color: var(--color-error); }
-.toast--warning .toast-icon { color: var(--color-warning); }
-.toast--info .toast-icon { color: var(--color-info); }
+.toast--success .toast-icon { color: var(--text-success); }
+.toast--error .toast-icon { color: var(--text-error); }
+.toast--warning .toast-icon { color: var(--text-warning); }
+.toast--info .toast-icon { color: var(--text-info); }
 
 .close-btn {
+  flex-shrink: 0;
+  align-self: flex-start;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
   color: var(--text-muted);
   transition: color 0.2s;
 }
@@ -88,18 +93,12 @@ const getIcon = (type: string) => {
 }
 
 /* Animations */
-.toast-list-enter-active,
-.toast-list-leave-active {
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-}
+.toast-list-enter-active { transition: opacity 0.4s ease-out, transform 0.4s ease-out; }
+.toast-list-leave-active { transition: opacity 0.25s ease-in, transform 0.25s ease-in; }
 
-.toast-list-enter-from {
-  opacity: 0;
-  transform: translateY(-20px);
-}
-
+.toast-list-enter-from,
 .toast-list-leave-to {
   opacity: 0;
-  transform: translateX(30px);
+  transform: translateY(-20px);
 }
 </style>

@@ -3,50 +3,45 @@ import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAdminQuizzesStore } from '@/stores/admin/adminQuizzes';
 import { useAdminContentStore } from '@/stores/admin/adminContent';
+import { useToast } from '@/composables/useToast';
 import AppIcon from '@/components/common/AppIcon.vue';
+import {
+  isMcq,
+  newMcqQuestion,
+  nextChoiceId,
+  questionProblem,
+  toEngineQuestion
+} from '@/lib/quizBuilder';
 import type { AnyQuestion } from '@/types/quiz';
 
 const route = useRoute();
 const router = useRouter();
 const store = useAdminQuizzesStore();
 const contentStore = useAdminContentStore();
+const toast = useToast();
 
 const quiz = computed(() => store.getById(route.params.id as string));
 const selectedQuestionIdx = ref<number | null>(null);
 
 const meta = ref({ title: '', description: '', duration: 15, passingScore: 60, grade: '', subjectId: '' });
-const questions = ref<Array<{
-  id: string; text: string; type: string; points: number;
-  options?: Array<{ id: string; label: string }>;
-  correctOptionId?: string; explanation?: string;
-}>>([]);
+const questions = ref<AnyQuestion[]>([]);
 
 watch(quiz, (q) => {
   if (q) {
     meta.value = { title: q.title, description: q.description || '', duration: q.duration, passingScore: q.passingScore, grade: q.grade, subjectId: q.subjectId };
-    questions.value = q.questions as unknown as typeof questions.value;
+    questions.value = q.questions.map((raw, i) =>
+      toEngineQuestion(raw as unknown as Record<string, unknown>, `q_${i}`)
+    );
   }
 }, { immediate: true });
 
 const selectedQuestion = computed(() =>
-  selectedQuestionIdx.value !== null ? questions.value[selectedQuestionIdx.value] : null
+  selectedQuestionIdx.value !== null ? questions.value[selectedQuestionIdx.value] ?? null : null
 );
+const selectedMcq = computed(() => (isMcq(selectedQuestion.value) ? selectedQuestion.value : null));
 
 function addQuestion() {
-  questions.value.push({
-    id: 'q_' + Date.now(),
-    text: 'سؤال جديد',
-    type: 'mcq',
-    points: 1,
-    options: [
-      { id: 'a', label: 'الخيار أ' },
-      { id: 'b', label: 'الخيار ب' },
-      { id: 'c', label: 'الخيار ج' },
-      { id: 'd', label: 'الخيار د' }
-    ],
-    correctOptionId: 'a',
-    explanation: ''
-  });
+  questions.value.push(newMcqQuestion('q_' + Date.now()));
   selectedQuestionIdx.value = questions.value.length - 1;
 }
 
@@ -56,22 +51,30 @@ function removeQuestion(idx: number) {
 }
 
 function addOption() {
-  if (!selectedQuestion.value) return;
-  const letters = ['a','b','c','d','e','f'];
-  const idx = selectedQuestion.value.options?.length || 0;
-  selectedQuestion.value.options?.push({ id: letters[idx] || `opt_${idx}`, label: 'خيار جديد' });
+  const q = selectedMcq.value;
+  if (!q) return;
+  q.choices.push({ id: nextChoiceId(q), label: 'خيار جديد', isCorrect: false });
 }
 
 function removeOption(optIdx: number) {
-  selectedQuestion.value?.options?.splice(optIdx, 1);
+  selectedMcq.value?.choices.splice(optIdx, 1);
+}
+
+function markCorrect(choiceId: string) {
+  for (const c of selectedMcq.value?.choices ?? []) c.isCorrect = c.id === choiceId;
 }
 
 function saveQuiz() {
   if (!quiz.value) return;
-  store.updateQuiz(quiz.value.id, {
-    ...meta.value,
-    questions: questions.value as unknown as AnyQuestion[],
-  });
+  for (const [i, q] of questions.value.entries()) {
+    const problem = questionProblem(q);
+    if (problem) {
+      selectedQuestionIdx.value = i;
+      toast.error(`السؤال ${i + 1}: ${problem}`);
+      return;
+    }
+  }
+  store.updateQuiz(quiz.value.id, { ...meta.value, questions: questions.value });
   router.push('/admin/quizzes');
 }
 
@@ -99,15 +102,10 @@ function importJSON() {
       try {
         const parsed = JSON.parse(ev.target?.result as string);
         if (parsed.questions && Array.isArray(parsed.questions)) {
-          questions.value = parsed.questions.map((q: Record<string, unknown>, i: number) => ({
-            id: String(q.id || 'q_' + i),
-            text: String(q.text || q.stem || ''),
-            type: 'mcq',
-            points: 1,
-            options: Array.isArray(q.options) ? q.options : [],
-            correctOptionId: String(q.correctOptionId || ''),
-            explanation: String(q.explanation || '')
-          }));
+          questions.value = parsed.questions.map((q: Record<string, unknown>, i: number) =>
+            toEngineQuestion(q, `q_${i}`)
+          );
+          selectedQuestionIdx.value = null;
           if (parsed.title) meta.value.title = parsed.title;
           alert(`تم استيراد ${questions.value.length} سؤال بنجاح.`);
         }
@@ -187,7 +185,7 @@ function importJSON() {
             @click="selectedQuestionIdx = i"
           >
             <span class="q-num">{{ i + 1 }}</span>
-            <span class="q-text">{{ q.text }}</span>
+            <span class="q-text">{{ q.stem }}</span>
             <button class="q-remove" @click.stop="removeQuestion(i)">
               <AppIcon name="X" :size="12" />
             </button>
@@ -207,21 +205,24 @@ function importJSON() {
           <h3 class="panel-title font-ar">تعديل السؤال {{ selectedQuestionIdx! + 1 }}</h3>
           <div class="field-row">
             <label class="field-label font-ar">نص السؤال</label>
-            <textarea v-model="selectedQuestion.text" class="field-input font-ar" rows="3"></textarea>
+            <textarea v-model="selectedQuestion.stem" class="field-input font-ar" rows="3"></textarea>
           </div>
 
-          <div class="field-row">
+          <p v-if="!selectedMcq" class="type-note font-ar">
+            نوع السؤال «{{ selectedQuestion.type }}» لا يمكن تعديل إجاباته من هنا — يُحفظ كما هو.
+          </p>
+          <div v-else class="field-row">
             <div class="options-header">
               <label class="field-label font-ar">الخيارات</label>
               <button class="add-opt-btn font-ar" @click="addOption">+ إضافة خيار</button>
             </div>
             <div class="options-list">
-              <div v-for="(opt, oi) in selectedQuestion.options" :key="opt.id" class="option-row">
+              <div v-for="(opt, oi) in selectedMcq.choices" :key="opt.id" class="option-row">
                 <input
                   type="radio"
-                  :name="`q-${selectedQuestion.id}`"
-                  :value="opt.id"
-                  v-model="selectedQuestion.correctOptionId"
+                  :name="`q-${selectedMcq.id}`"
+                  :checked="opt.isCorrect === true"
+                  @change="markCorrect(opt.id)"
                   title="الإجابة الصحيحة"
                 />
                 <input v-model="opt.label" class="field-input font-ar opt-input" />
@@ -243,45 +244,47 @@ function importJSON() {
 <style scoped>
 .quiz-builder { display: flex; flex-direction: column; gap: var(--space-lg); height: calc(100vh - 120px); }
 .qb-header { display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; }
-.back-link { display: flex; align-items: center; gap: 0.4rem; background: none; border: none; cursor: pointer; color: var(--text-secondary); font-size: 0.875rem; padding: 0; }
+.back-link { display: flex; align-items: center; gap: 6px; background: none; border: none; cursor: pointer; color: var(--text-secondary); font-size: var(--text-body-sm); padding: 0; }
 .qb-header h2 { flex: 1; font-size: var(--text-h3); color: var(--text-primary); }
 .qb-header-actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; }
-.btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: none; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all var(--duration-fast); }
-.btn-primary { background: var(--color-navy); color: #fff; }
-.btn-primary:hover { background: var(--color-navy-light); }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: var(--space-xs) 20px; border-radius: var(--radius-full); border: none; cursor: pointer; font-size: var(--text-body-sm); font-weight: 600; transition: all var(--duration-fast); }
+.btn-primary { background: var(--color-action); color: var(--color-on-action); }
+.btn-primary:hover { background: var(--color-action-hover); }
 .btn-outline { background: none; border: 1.5px solid var(--border-color); color: var(--text-secondary); }
-.btn-outline:hover { border-color: var(--color-navy); color: var(--color-navy); }
+.btn-outline:hover { border-color: var(--color-selected); color: var(--text-link); }
 
 .qb-body { display: grid; grid-template-columns: 360px 1fr; gap: var(--space-lg); flex: 1; overflow: hidden; }
 @media (max-width: 900px) { .qb-body { grid-template-columns: 1fr; overflow: auto; } }
 
-.qb-meta-panel, .qb-editor-panel { background: var(--bg-card); border-radius: var(--radius-xl); border: 1px solid var(--border-color); padding: var(--space-lg); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-md); }
+.qb-meta-panel, .qb-editor-panel { background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); padding: var(--space-lg); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-md); }
 .panel-title { font-size: var(--text-h4); color: var(--text-primary); }
-.field-row { display: flex; flex-direction: column; gap: 0.375rem; }
-.field-label { font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); }
-.field-input { padding: 0.625rem 0.875rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-input); color: var(--text-primary); font-size: 0.875rem; outline: none; resize: vertical; }
-.field-input:focus { border-color: var(--color-gold); }
+.field-row { display: flex; flex-direction: column; gap: 6px; }
+.field-label { font-size: var(--text-caption); font-weight: 600; color: var(--text-secondary); }
+.field-input { padding: var(--space-sm) 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background-color: var(--bg-input); color: var(--text-primary); font-size: var(--text-body-sm); outline: none; resize: vertical; }
+.field-input:focus { border-color: var(--focus-color); }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
 
 .ql-header { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-md); }
-.add-q-btn { display: flex; align-items: center; gap: 0.25rem; background: var(--color-navy); color: #fff; border: none; border-radius: var(--radius-md); padding: 0.4rem 0.75rem; font-size: 0.8125rem; cursor: pointer; }
+.add-q-btn { display: flex; align-items: center; gap: var(--space-xxs); background: var(--color-action); color: var(--color-on-action); border: none; border-radius: var(--radius-full); padding: 6px var(--space-sm); font-size: var(--text-caption); cursor: pointer; }
 
-.q-list { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; }
-.q-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.75rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); cursor: pointer; transition: all var(--duration-fast); font-size: 0.8125rem; }
-.q-item:hover { border-color: var(--color-navy); }
-.q-item.active { border-color: var(--color-gold); background: #fffde7; }
-[data-theme="dark"] .q-item.active { background: #4e3c00; }
-.q-num { width: 20px; height: 20px; border-radius: 50%; background: var(--bg-section); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; flex-shrink: 0; }
+.q-list { list-style: none; display: flex; flex-direction: column; gap: var(--space-xxs); }
+.q-item { display: flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-sm); border: 1px solid var(--border-color); cursor: pointer; transition: all var(--duration-fast); font-size: var(--text-caption); }
+.q-item:hover { border-color: var(--color-selected); }
+.q-item.active { border-color: var(--color-selected-border); background: var(--tint-selected); }
+.q-num { width: 20px; height: 20px; border-radius: 50%; background: var(--bg-section); display: flex; align-items: center; justify-content: center; font-size: var(--text-caption); font-weight: 700; flex-shrink: 0; }
 .q-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
 .q-remove { background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 2px; }
 .q-empty { text-align: center; color: var(--text-muted); padding: var(--space-lg); }
 
 .editor-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md); height: 100%; color: var(--text-muted); }
 
-.options-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
-.add-opt-btn { font-size: 0.75rem; background: none; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.25rem 0.6rem; cursor: pointer; color: var(--text-secondary); }
-.options-list { display: flex; flex-direction: column; gap: 0.5rem; }
-.option-row { display: flex; align-items: center; gap: 0.5rem; }
+.type-note { font-size: var(--text-caption); color: var(--text-secondary); background: var(--bg-section); border-radius: var(--radius-sm); padding: var(--space-sm) 14px; }
+.options-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-xs); }
+.add-opt-btn { font-size: var(--text-caption); background: none; border: 1px solid var(--border-color); border-radius: var(--radius-full); padding: var(--space-xxs) var(--space-xs); cursor: pointer; color: var(--text-secondary); }
+.options-list { display: flex; flex-direction: column; gap: var(--space-xs); }
+.option-row { display: flex; align-items: center; gap: var(--space-xs); }
 .opt-input { flex: 1; }
 .opt-remove { background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 2px; }
+
+.back-link { min-height: 32px; display: inline-flex; align-items: center; }
 </style>

@@ -7,6 +7,7 @@ import { toPublicUser } from '../../lib/user-mapper.js';
 import { errorSchema, publicUserSchema } from '../../lib/openapi-schemas.js';
 
 import { evaluatePasswordPolicy } from '../../lib/passwordPolicy.js';
+import { revokeUserSessions } from '../../lib/session.js';
 
 const createSchema = z.object({
   name: z.string().min(2),
@@ -159,7 +160,15 @@ export const adminUsersRoutes: FastifyPluginAsync = async (app) => {
       }
 
       try {
-        const user = await prisma.user.update({ where: { id }, data: updates });
+        const endsSessions =
+          body.password !== undefined ||
+          (body.banned === true && !existing.banned) ||
+          (body.role !== undefined && body.role !== existing.role);
+        const user = await prisma.$transaction(async (tx) => {
+          const updated = await tx.user.update({ where: { id }, data: updates });
+          if (endsSessions) await revokeUserSessions(tx, id);
+          return updated;
+        });
         return reply.send({ user: toPublicUser(user) });
       } catch (e) {
         const msg = e instanceof Error ? e.message : '';

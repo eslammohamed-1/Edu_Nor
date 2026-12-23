@@ -25,7 +25,7 @@ onMounted(async () => {
 <template>
   <div class="leaderboard-page container">
     <header class="page-head">
-      <h1 class="font-ar text-navy">لوحة المتصدرين</h1>
+      <h1 class="font-ar text-brand">لوحة المتصدرين</h1>
       <p class="font-ar text-secondary">
         ترتيب أسبوعي حسب النقاط ضمن صفّك
         <template v-if="data?.weekKey">
@@ -38,7 +38,7 @@ onMounted(async () => {
 
     <div v-else-if="data" class="board card">
       <div v-if="data.myRank != null" class="me-rank font-ar">
-        <AppIcon name="TrendingUp" :size="20" color="var(--color-gold)" />
+        <AppIcon name="TrendingUp" :size="20" color="var(--color-highlight)" />
         ترتيبك هذا الأسبوع: {{ data.myRank }}
       </div>
       <table class="table font-ar">
@@ -68,7 +68,7 @@ onMounted(async () => {
 
 <style scoped>
 .leaderboard-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 720px;
 }
 
@@ -77,13 +77,13 @@ onMounted(async () => {
 }
 
 .err {
-  color: var(--color-error);
+  color: var(--text-error);
 }
 
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   padding: var(--space-xl);
   margin-top: var(--space-lg);
 }

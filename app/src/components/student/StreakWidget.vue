@@ -28,7 +28,7 @@ onMounted(async () => {
 <template>
   <div class="streak-widget">
     <div class="streak-icon" aria-hidden="true">
-      <AppIcon name="Zap" :size="28" color="var(--color-gold)" />
+      <AppIcon name="Zap" :size="28" color="var(--color-highlight)" />
     </div>
     <div class="streak-body">
       <p class="streak-label font-ar">سلسلة الأيام</p>
@@ -48,7 +48,7 @@ onMounted(async () => {
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-lg);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-section) 100%);
   border: 1px solid var(--border-color);
 }
@@ -57,7 +57,7 @@ onMounted(async () => {
   width: 56px;
   height: 56px;
   border-radius: var(--radius-full);
-  background: rgba(244, 168, 37, 0.12);
+  background: var(--tint-highlight);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -70,9 +70,9 @@ onMounted(async () => {
 }
 
 .streak-value {
-  font-size: 1.75rem;
+  font-size: var(--text-h1);
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--text-brand);
   margin: 0;
   display: flex;
   align-items: baseline;
@@ -80,7 +80,7 @@ onMounted(async () => {
 }
 
 [data-theme='dark'] .streak-value {
-  color: var(--color-gold);
+  color: var(--text-highlight);
 }
 
 .streak-sub {

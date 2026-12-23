@@ -7,8 +7,8 @@ import AppIcon from '@/components/common/AppIcon.vue';
   <div class="not-found-page">
     <div class="container inner">
       <div class="big-404 font-en">404</div>
-      <AppIcon name="SearchX" :size="56" color="var(--color-gold)" class="icon" />
-      <h1 class="font-ar text-navy">الصفحة غير موجودة</h1>
+      <AppIcon name="SearchX" :size="56" color="var(--text-link)" class="icon" />
+      <h1 class="font-ar text-brand">الصفحة غير موجودة</h1>
       <p class="font-ar text-secondary">
         الصفحة التي تبحث عنها غير موجودة أو تم نقلها. تأكد من الرابط أو عد إلى الصفحة الرئيسية.
       </p>
@@ -16,7 +16,7 @@ import AppIcon from '@/components/common/AppIcon.vue';
         <RouterLink to="/">
           <AppButton size="lg">
             <AppIcon name="Home" :size="18" />
-            <span style="margin-inline-start: 6px">الصفحة الرئيسية</span>
+            <span>الصفحة الرئيسية</span>
           </AppButton>
         </RouterLink>
         <RouterLink to="/subjects">
@@ -48,10 +48,7 @@ import AppIcon from '@/components/common/AppIcon.vue';
 .big-404 {
   font-size: 8rem;
   font-weight: var(--weight-bold);
-  background: var(--gradient-gold);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text-link);
   line-height: 1;
   letter-spacing: -4px;
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useCurriculumStore } from '@/stores/curriculum';
+import { useAuth } from '@/composables/useAuth';
 import { getApiBase } from '@/services/http/client';
 import { readStoredAuth } from '@/lib/authStorage';
 import { fetchMyLessonProgress } from '@/services/lessonProgressService';
@@ -21,75 +22,77 @@ const store = useCurriculumStore();
 
 const subjectId = computed(() => route.params.subjectSlug as string | undefined);
 
+const { user } = useAuth();
+const queryText = (v: unknown) => (typeof v === 'string' ? v : undefined);
+
 const subject = computed(() =>
-  subjectId.value ? store.findSubjectById(subjectId.value) : undefined
+  subjectId.value
+    ? store.findVisibleSubject(subjectId.value, {
+        termId: queryText(route.query.term),
+        gradeId: queryText(route.query.grade),
+        user: user.value
+      })
+    : undefined
 );
 
 const historySummary = ref<QuestionHistorySummary | null>(null);
 
-const subjectQuestionCount = computed(() => {
-  if (!subject.value) return 0;
-  return (
-    subject.value.questionCount ??
-    store.questionCounts.bySubject[subject.value.id] ??
-    subject.value.lessons.reduce((sum, l) => sum + (l.questionCount ?? store.questionCounts.byLesson[l.id] ?? 0), 0)
-  );
-});
+const subjectQuestionCount = computed(() => subject.value?.questionCount ?? 0);
 
 const subjectMasteryPct = computed(() => {
   if (!subject.value || !historySummary.value) return null;
   return historySummary.value.bySubject[subject.value.id]?.masteryPct ?? null;
 });
 
-// Group lessons by unitTitle
-const lessonGroups = computed(() => {
+interface LessonGroup {
+  key: string;
+  title: string;
+  chapterId?: string;
+  questionCount: number;
+  masteryPct: number | null;
+  lessons: LessonInfo[];
+}
+
+/** الوحدات التي فيها أسئلة، ومع كل وحدة دروسها. قد تكون الأسئلة على الوحدة مباشرة بلا درس. */
+const lessonGroups = computed<LessonGroup[]>(() => {
   if (!subject.value) return [];
-  const groups: Array<{
-    title: string;
-    chapterId?: string;
-    questionCount: number;
-    masteryPct: number | null;
-    lessons: typeof subject.value.lessons;
-  }> = [];
-  let currentGroup: typeof groups[0] | null = null;
-
+  const groups = new Map<string, LessonGroup>();
+  const groupFor = (key: string, title: string, chapterId?: string, questionCount = 0) => {
+    let g = groups.get(key);
+    if (!g) {
+      const masteryPct = historySummary.value?.byChapter[chapterId ?? '']?.masteryPct ?? null;
+      g = { key, title, chapterId, questionCount, masteryPct, lessons: [] };
+      groups.set(key, g);
+    }
+    return g;
+  };
+  for (const u of subject.value.units ?? []) groupFor(u.id, u.title, u.id, u.questionCount);
   for (const lesson of subject.value.lessons) {
-    const unitTitle = lesson.unitTitle || 'دروس عامة';
-    if (!currentGroup || currentGroup.title !== unitTitle) {
-      currentGroup = {
-        title: unitTitle,
-        chapterId: lesson.chapterId,
-        questionCount: 0,
-        masteryPct: null,
-        lessons: []
-      };
-      groups.push(currentGroup);
-    }
-    currentGroup.lessons.push(lesson);
+    const title = lesson.unitTitle || 'دروس عامة';
+    groupFor(lesson.chapterId ?? title, title, lesson.chapterId).lessons.push(lesson);
   }
-
-  for (const g of groups) {
-    const sumLessons = g.lessons.reduce((acc, l) => acc + lessonQuestionCount(l), 0);
-    g.questionCount = (g.chapterId && store.questionCounts.byChapter[g.chapterId]) || sumLessons;
-    if (g.chapterId && historySummary.value?.byChapter[g.chapterId]) {
-      g.masteryPct = historySummary.value.byChapter[g.chapterId]!.masteryPct;
-    }
+  for (const g of groups.values()) {
+    g.questionCount ||= g.lessons.reduce((acc, l) => acc + lessonQuestionCount(l), 0);
   }
-  return groups;
+  return [...groups.values()];
 });
 
 const expandedGroups = ref<Set<string>>(new Set());
 
-// Expand first group by default
-if (lessonGroups.value.length > 0) {
-  expandedGroups.value.add(lessonGroups.value[0]!.title);
-}
+// أول وحدة مفتوحة عند دخول المادة
+watch(
+  () => lessonGroups.value[0]?.key,
+  (first) => {
+    expandedGroups.value = new Set(first ? [first] : []);
+  },
+  { immediate: true }
+);
 
-function toggleGroup(title: string) {
-  if (expandedGroups.value.has(title)) {
-    expandedGroups.value.delete(title);
+function toggleGroup(key: string) {
+  if (expandedGroups.value.has(key)) {
+    expandedGroups.value.delete(key);
   } else {
-    expandedGroups.value.add(title);
+    expandedGroups.value.add(key);
   }
 }
 
@@ -161,9 +164,11 @@ function lessonProgressPercent(lesson: LessonInfo): number | undefined {
   return Math.min(99, Math.round((row.watchedSeconds / totalSec) * 100));
 }
 
-const progress = computed(() =>
-  subject.value ? store.subjectProgress(subject.value.id) : 0
-);
+const progress = computed(() => {
+  const lessons = subject.value?.lessons ?? [];
+  if (lessons.length === 0) return 0;
+  return Math.round((lessons.filter((l) => lessonDone(l.id)).length / lessons.length) * 100);
+});
 </script>
 
 <template>
@@ -176,22 +181,22 @@ const progress = computed(() =>
       </nav>
 
       <header class="subject-header">
-        <div class="subject-icon" :style="{ backgroundColor: subject.color + '15' }">
-          <AppIcon :name="subject.icon" :size="48" :color="subject.color" />
+        <div class="subject-icon subject-tile" :style="{ '--subject-color': subject.color }">
+          <AppIcon :name="subject.icon" :size="48" />
         </div>
         <div class="subject-header-body">
-          <h1 class="subject-title text-navy font-ar">{{ subject.name }}</h1>
+          <h1 class="subject-title text-brand font-ar">{{ subject.name }}</h1>
           <div class="subject-meta">
             <span class="meta-item font-ar">
-              <AppIcon name="HelpCircle" :size="16" color="var(--color-gold)" />
+              <AppIcon name="HelpCircle" :size="16" color="var(--text-link)" />
               {{ subjectQuestionCount }} سؤال في البنك
             </span>
             <span class="meta-item font-ar">
               <AppIcon name="BookOpen" :size="16" />
-              {{ lessonGroups.length }} وحدة • {{ subject.lessons.length }} درس
+              {{ lessonGroups.length }} وحدة<template v-if="subject.lessons.length"> • {{ subject.lessons.length }} درس</template>
             </span>
             <span v-if="subjectMasteryPct != null" class="meta-item font-ar">
-              <AppIcon name="TrendingUp" :size="16" color="var(--color-teal)" />
+              <AppIcon name="TrendingUp" :size="16" color="var(--text-link)" />
               إتقانك: {{ subjectMasteryPct }}%
             </span>
             <span v-else-if="progress > 0" class="meta-item font-ar">
@@ -202,18 +207,18 @@ const progress = computed(() =>
           <div class="subject-actions">
             <AppButton size="lg" @click="startSubjectSession('practice')">
               <AppIcon name="PlayCircle" :size="18" />
-              <span style="margin-inline-start: 6px">ابدأ التدريب على المادة</span>
+              <span>ابدأ التدريب على المادة</span>
             </AppButton>
             <AppButton variant="secondary" size="lg" @click="startSubjectSession('exam')">
               <AppIcon name="SlidersHorizontal" :size="18" />
-              <span style="margin-inline-start: 6px">كوّن اختبار مخصص</span>
+              <span>كوّن اختبار مخصص</span>
             </AppButton>
           </div>
         </div>
       </header>
 
-      <section class="lessons-section">
-        <h2 class="section-title text-navy font-ar">وحدات ودروس المادة</h2>
+      <section v-if="lessonGroups.length" class="lessons-section">
+        <h2 class="section-title text-brand font-ar">وحدات ودروس المادة</h2>
         <p class="text-secondary font-ar mb-lg">
           اختر أي وحدة أو درس للتدريب المباشر على أسئلته.
         </p>
@@ -221,36 +226,37 @@ const progress = computed(() =>
         <div class="lessons-groups">
           <div
             v-for="(group, idx) in lessonGroups"
-            :key="group.title"
+            :key="group.key"
             class="group-card"
           >
-            <div class="group-header" @click="toggleGroup(group.title)">
+            <div class="group-header" @click="toggleGroup(group.key)">
               <div class="group-head-info">
                 <span class="group-number font-en">{{ idx + 1 }}</span>
                 <div>
                   <h3 class="group-title font-ar">{{ group.title }}</h3>
                   <p class="group-sub font-ar text-secondary">
-                    {{ group.lessons.length }} درس • {{ group.questionCount }} سؤال
+                    <template v-if="group.lessons.length">{{ group.lessons.length }} درس • </template>{{ group.questionCount }} سؤال
                     <span v-if="group.masteryPct != null"> • إتقان {{ group.masteryPct }}%</span>
                   </p>
                 </div>
               </div>
               <div class="group-toggle">
                 <AppButton
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   @click.stop="startUnitPractice(group.chapterId)"
                 >
                   تدرّب على الوحدة
                 </AppButton>
                 <AppIcon
-                  :name="expandedGroups.has(group.title) ? 'ChevronUp' : 'ChevronDown'"
+                  v-if="group.lessons.length"
+                  :name="expandedGroups.has(group.key) ? 'ChevronUp' : 'ChevronDown'"
                   :size="20"
                 />
               </div>
             </div>
 
-            <div v-if="expandedGroups.has(group.title)" class="group-lessons animate-fade-in">
+            <div v-if="group.lessons.length && expandedGroups.has(group.key)" class="group-lessons animate-fade-in">
               <LessonCard
                 v-for="(lesson, lidx) in group.lessons"
                 :key="lesson.id"
@@ -268,9 +274,9 @@ const progress = computed(() =>
       </section>
     </div>
 
-    <div v-else class="container not-found">
+    <div v-else-if="!store.isLoading" class="container not-found">
       <AppIcon name="SearchX" :size="64" color="var(--text-muted)" />
-      <h2 class="text-navy font-ar">لم يتم العثور على المادة</h2>
+      <h2 class="text-brand font-ar">لا توجد أسئلة في هذه المادة بعد</h2>
       <RouterLink to="/subjects">
         <AppButton>العودة إلى بنك الأسئلة</AppButton>
       </RouterLink>
@@ -280,7 +286,7 @@ const progress = computed(() =>
 
 <style scoped>
 .subject-detail-page {
-  padding: var(--space-2xl) 0 var(--space-4xl);
+  padding: var(--page-top) 0 var(--page-bottom);
 }
 
 .breadcrumb {
@@ -293,13 +299,13 @@ const progress = computed(() =>
 }
 
 .breadcrumb a { color: var(--text-secondary); }
-.breadcrumb a:hover { color: var(--color-navy); }
-.breadcrumb .current { color: var(--color-navy); font-weight: var(--weight-semibold); }
+.breadcrumb a:hover { color: var(--text-link); }
+.breadcrumb .current { color: var(--text-link); font-weight: var(--weight-semibold); }
 
 .subject-header {
   background: linear-gradient(135deg, var(--bg-section) 0%, var(--bg-page) 100%);
   padding: var(--space-2xl);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   margin-bottom: var(--space-2xl);
   border: 1px solid var(--border-color);
   display: flex;
@@ -310,7 +316,7 @@ const progress = computed(() =>
 .subject-icon {
   width: 100px;
   height: 100px;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -357,13 +363,14 @@ const progress = computed(() =>
 .group-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
 .group-header {
   width: 100%;
-  padding: var(--space-lg);
+  min-height: 56px;
+  padding: var(--space-md) var(--space-lg);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -387,8 +394,8 @@ const progress = computed(() =>
   width: 40px;
   height: 40px;
   border-radius: var(--radius-full);
-  background-color: var(--color-gold);
-  color: var(--color-navy);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -400,7 +407,7 @@ const progress = computed(() =>
 .group-title {
   font-size: var(--text-h4);
   font-weight: var(--weight-semibold);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .group-sub {
@@ -441,5 +448,18 @@ const progress = computed(() =>
     align-items: center;
     text-align: center;
   }
+}
+
+.breadcrumb a { display: inline-flex; align-items: center; min-height: 32px; }
+
+@media (max-width: 602px) {
+  .subject-header { padding: var(--space-lg) var(--space-md); }
+  .subject-actions { flex-direction: column; align-self: stretch; width: 100%; }
+  .subject-actions :deep(.app-btn),
+  .subject-actions :deep(a) { width: 100%; }
+  .group-header { flex-wrap: wrap; padding-inline: var(--space-md); }
+  .group-head-info { flex: 1 1 100%; text-align: start; }
+  .group-toggle { width: 100%; justify-content: space-between; }
+  .group-lessons { padding-inline: var(--space-sm); }
 }
 </style>

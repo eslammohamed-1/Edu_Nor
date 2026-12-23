@@ -3,6 +3,7 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useQuizStore } from '@/stores/quiz';
+import { useAuthRedirect } from '@/composables/useAuthRedirect';
 import { useToast } from '@/composables/useToast';
 import { isAnswerComplete } from '@/lib/quizGrade';
 import QuizQuestion from '@/components/quiz/QuizQuestion.vue';
@@ -18,6 +19,7 @@ const route = useRoute();
 const router = useRouter();
 const store = useQuizStore();
 const toast = useToast();
+const { loginThenReturn } = useAuthRedirect();
 const { currentQuiz, currentIndex, answers, submitted, currentQuestion } = storeToRefs(store);
 
 const quizId = computed(() => route.params.quizId as string | undefined);
@@ -101,7 +103,12 @@ function setupTimerForCurrentSession() {
 
 async function start(id: string) {
   const ok = await store.startQuiz(id, 'exam');
-  if (!ok) return;
+  if (!ok) {
+    stopTimer();
+    if (store.lastError) toast.error(store.lastError, 6000);
+    if (store.needsLogin) await loginThenReturn();
+    return;
+  }
   if (currentQuiz.value) {
     lastAttempt.value = null;
     reviewMode.value = false;
@@ -109,6 +116,12 @@ async function start(id: string) {
     showSubmitConfirm.value = false;
     setupTimerForCurrentSession();
   }
+}
+
+function openQuiz(id: string) {
+  // بعد فشل البدء نبقى على نفس الرابط، فلا يعيد router.push المحاولة
+  if (quizId.value === id) void start(id);
+  else void router.push(`/quiz/${id}`);
 }
 
 function startTimer() {
@@ -165,6 +178,7 @@ async function doSubmit() {
   stopTimer();
   const attempt = await store.submitQuiz();
   if (attempt) lastAttempt.value = attempt;
+  else if (store.lastError) toast.error(store.lastError, 6000);
 }
 
 function handleSubmitClick() {
@@ -186,6 +200,7 @@ async function handleRetry() {
     });
     if (!res.ok) {
       toast.error(res.error ?? 'تعذّر إعادة بدء الجلسة');
+      if (store.needsLogin) await loginThenReturn();
       return;
     }
     lastAttempt.value = null;
@@ -282,13 +297,13 @@ onUnmounted(() => {
 <template>
   <div class="quiz-page">
     <div v-if="showPicker" class="container quiz-picker">
-      <h1 class="text-navy font-ar">اختر اختباراً</h1>
+      <h1 class="text-brand font-ar">اختر اختباراً</h1>
       <p class="text-secondary font-ar mb-md">ابدأ اختباراً جاهزاً أو كوّن جلستك المخصصة من بنك الأسئلة.</p>
 
       <div class="practice-banner">
         <div class="practice-banner-info">
           <div class="practice-banner-icon">
-            <AppIcon name="SlidersHorizontal" :size="26" color="var(--color-gold)" />
+            <AppIcon name="SlidersHorizontal" :size="26" color="var(--text-link)" />
           </div>
           <div>
             <h2 class="font-ar">كوّن اختبارك المخصص من بنك الأسئلة</h2>
@@ -299,11 +314,11 @@ onUnmounted(() => {
         </div>
         <AppButton @click="router.push('/practice')">
           <AppIcon name="Play" :size="16" />
-          <span style="margin-inline-start: 6px">ابدأ التخصيص</span>
+          <span>ابدأ التخصيص</span>
         </AppButton>
       </div>
 
-      <div class="quiz-filters">
+      <div v-if="quizList.length" class="quiz-filters">
         <div class="quiz-search-bar">
           <AppIcon name="Search" :size="18" color="var(--text-muted)" class="quiz-search-icon" />
           <input
@@ -317,12 +332,14 @@ onUnmounted(() => {
 
       <div v-if="filteredQuizList.length === 0" class="empty-state">
         <AppIcon name="SearchX" :size="48" color="var(--text-muted)" />
-        <p class="font-ar text-secondary">لا توجد اختبارات مطابقة</p>
+        <p class="font-ar text-secondary">
+          {{ quizList.length ? 'لا توجد اختبارات مطابقة' : 'لا توجد اختبارات جاهزة بعد' }}
+        </p>
       </div>
       <div v-else class="quiz-list">
         <div v-for="q in filteredQuizList" :key="q.id" class="quiz-card">
           <div class="quiz-card-head">
-            <AppIcon name="HelpCircle" :size="32" color="var(--color-gold)" />
+            <AppIcon name="HelpCircle" :size="32" color="var(--text-link)" />
             <div>
               <h3 class="font-ar">{{ q.title }}</h3>
               <p class="font-ar text-secondary">{{ q.description }}</p>
@@ -332,7 +349,7 @@ onUnmounted(() => {
             <span class="font-ar"><AppIcon name="Clock" :size="14" /> {{ q.duration }} دقيقة</span>
             <span class="font-ar"><AppIcon name="ListChecks" :size="14" /> {{ q.questions.length }} سؤال</span>
           </div>
-          <AppButton block @click="router.push(`/quiz/${q.id}`)">ابدأ الاختبار</AppButton>
+          <AppButton block @click="openQuiz(q.id)">ابدأ الاختبار</AppButton>
         </div>
       </div>
     </div>
@@ -353,8 +370,8 @@ onUnmounted(() => {
     <div v-else-if="currentQuiz" class="container quiz-session">
       <div class="quiz-toolbar">
         <div class="toolbar-title-wrap">
-          <h2 class="font-ar text-navy">{{ currentQuiz.title }}</h2>
-          <AppBadge :variant="store.attemptMode === 'practice' ? 'teal' : 'primary'" size="sm">
+          <h2 class="font-ar text-brand">{{ currentQuiz.title }}</h2>
+          <AppBadge :variant="store.attemptMode === 'practice' ? 'info' : 'primary'" size="sm">
             {{ store.attemptMode === 'practice' ? 'تدريب' : 'امتحان' }}
           </AppBadge>
         </div>
@@ -397,8 +414,9 @@ onUnmounted(() => {
           @select="handleSelect"
         />
 
+        <!-- السؤال الذي له شرح يعرض نتيجته بنفسه داخل QuestionRenderer -->
         <div
-          v-if="store.attemptMode === 'practice' && currentQuestion && isCurrentChecked && currentFeedback"
+          v-if="store.attemptMode === 'practice' && currentQuestion && !currentQuestion.explanation && isCurrentChecked && currentFeedback"
           class="practice-feedback font-ar"
           :class="currentFeedback.isCorrect ? 'practice-feedback--ok' : 'practice-feedback--wrong'"
         >
@@ -410,8 +428,8 @@ onUnmounted(() => {
             />
             <strong>{{ currentFeedback.isCorrect ? 'إجابة صحيحة!' : 'إجابة غير صحيحة' }}</strong>
           </div>
-          <p v-if="currentFeedback.explanation || currentQuestion.explanation" class="practice-feedback-body">
-            {{ currentFeedback.explanation || currentQuestion.explanation }}
+          <p v-if="currentFeedback.explanation" class="practice-feedback-body">
+            {{ currentFeedback.explanation }}
           </p>
         </div>
       </div>
@@ -423,7 +441,7 @@ onUnmounted(() => {
           @click="store.goPrev"
         >
           <AppIcon name="ChevronRight" :size="18" />
-          <span style="margin-inline-start: 4px">السابق</span>
+          <span>السابق</span>
         </AppButton>
 
         <div class="quiz-actions-end">
@@ -434,14 +452,14 @@ onUnmounted(() => {
             @click="handleCheckCurrent"
           >
             <AppIcon name="Lightbulb" :size="16" />
-            <span style="margin-inline-start: 4px">تحقق من الإجابة</span>
+            <span>تحقق من الإجابة</span>
           </AppButton>
 
           <AppButton
             v-if="!isLast"
             @click="store.goNext"
           >
-            <span style="margin-inline-end: 4px">التالي</span>
+            <span>التالي</span>
             <AppIcon name="ChevronLeft" :size="18" />
           </AppButton>
 
@@ -475,7 +493,7 @@ onUnmounted(() => {
             <span>لديك <strong>{{ unansweredCount }}</strong> سؤال دون إجابة.</span>
           </li>
           <li v-if="flaggedCount > 0">
-            <AppIcon name="Flag" :size="16" color="var(--color-gold)" />
+            <AppIcon name="Flag" :size="16" color="var(--text-link)" />
             <span>لديك <strong>{{ flaggedCount }}</strong> سؤال مؤجّل للمراجعة.</span>
           </li>
         </ul>
@@ -494,7 +512,7 @@ onUnmounted(() => {
 
 <style scoped>
 .quiz-page {
-  padding: var(--space-2xl) 0;
+  padding: var(--page-top) 0 var(--page-bottom);
   min-height: calc(100vh - var(--navbar-height));
 }
 
@@ -509,13 +527,13 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-lg);
+  gap: var(--space-md);
   flex-wrap: wrap;
-  padding: var(--space-lg) var(--space-xl);
-  margin-bottom: var(--space-xl);
-  background: color-mix(in srgb, var(--color-gold) 10%, var(--bg-card));
-  border: 1px solid color-mix(in srgb, var(--color-gold) 35%, var(--border-color));
-  border-radius: var(--radius-xl);
+  padding: var(--space-lg);
+  margin-bottom: var(--space-lg);
+  background: var(--tint-brand);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
 }
 
 .practice-banner-info {
@@ -527,10 +545,11 @@ onUnmounted(() => {
 }
 
 .practice-banner-icon {
-  width: 52px;
-  height: 52px;
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-gold) 18%, transparent);
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--tint-brand);
+  color: var(--text-link);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -539,7 +558,7 @@ onUnmounted(() => {
 
 .practice-banner h2 {
   font-size: var(--text-h4);
-  color: var(--color-navy);
+  color: var(--text-brand);
   margin-bottom: 2px;
 }
 
@@ -565,7 +584,7 @@ onUnmounted(() => {
 
 .quiz-search-input {
   width: 100%;
-  height: 44px;
+  height: 48px;
   padding-inline-start: calc(var(--space-md) * 2 + 18px);
   padding-inline-end: var(--space-md);
   background-color: var(--bg-card);
@@ -577,8 +596,8 @@ onUnmounted(() => {
 }
 
 .quiz-search-input:focus {
-  border-color: var(--color-gold);
-  box-shadow: 0 0 0 3px rgba(244, 168, 37, 0.15);
+  border-color: var(--focus-color);
+  box-shadow: var(--focus-ring);
 }
 
 .empty-state {
@@ -592,14 +611,14 @@ onUnmounted(() => {
 
 .quiz-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--space-lg);
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: var(--space-md);
 }
 
 .quiz-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-lg);
   display: flex;
   flex-direction: column;
@@ -614,7 +633,7 @@ onUnmounted(() => {
 
 .quiz-card-head h3 {
   font-size: var(--text-h4);
-  color: var(--color-navy);
+  color: var(--text-brand);
   margin-bottom: var(--space-xxs);
 }
 
@@ -633,7 +652,7 @@ onUnmounted(() => {
 .quiz-card-meta span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xxs);
 }
 
 .quiz-session {
@@ -674,7 +693,8 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding-inline: var(--space-sm);
   border-radius: var(--radius-full);
   border: 1.5px solid var(--border-color);
   background-color: var(--bg-section);
@@ -686,32 +706,36 @@ onUnmounted(() => {
 }
 
 .flag-btn:hover {
-  border-color: var(--color-gold);
-  color: var(--color-navy);
+  border-color: var(--color-selected-border);
+  color: var(--text-link);
 }
 
 .flag-btn--active {
-  border-color: var(--color-gold);
-  background-color: color-mix(in srgb, var(--color-gold) 15%, transparent);
-  color: var(--color-navy);
+  border-color: var(--color-selected-border);
+  background-color: var(--tint-selected);
+  color: var(--text-link);
 }
 
 .exit-btn {
-  padding: var(--space-xs);
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--radius-full);
   color: var(--text-muted);
   transition: all var(--duration-fast);
 }
 
 .exit-btn:hover {
-  color: var(--color-error);
-  background-color: rgba(231, 76, 60, 0.1);
+  color: var(--text-error);
+  background-color: var(--tint-error);
 }
 
 .question-wrap {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-2xl);
   min-height: 400px;
   display: flex;
@@ -721,7 +745,7 @@ onUnmounted(() => {
 
 .practice-feedback {
   padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
@@ -729,13 +753,13 @@ onUnmounted(() => {
 }
 
 .practice-feedback--ok {
-  background-color: color-mix(in srgb, var(--color-success) 10%, transparent);
-  border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
+  background-color: var(--tint-success);
+  border-color: var(--color-success);
 }
 
 .practice-feedback--wrong {
-  background-color: color-mix(in srgb, var(--color-error) 10%, transparent);
-  border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
+  background-color: var(--tint-error);
+  border-color: var(--color-error);
 }
 
 .practice-feedback-head {
@@ -793,5 +817,16 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   margin-top: var(--space-xl);
+}
+
+.quiz-actions :deep(.app-btn) { height: 48px; }
+
+@media (max-width: 602px) {
+  .question-wrap { padding: var(--space-md); }
+  .quiz-actions { gap: var(--space-xs); }
+  .quiz-actions > *,
+  .quiz-actions-end { flex: 1 1 0; }
+  .quiz-actions-end > * { flex: 1; }
+  .quiz-actions :deep(.app-btn) { width: 100%; white-space: normal; }
 }
 </style>

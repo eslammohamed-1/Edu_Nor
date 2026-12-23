@@ -107,7 +107,7 @@ const inputMode = computed(() =>
   min-width: 8rem;
   max-width: 20rem;
   padding: var(--space-md);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 2px solid var(--border-color);
   background: var(--bg-card);
   font-size: var(--text-body-lg);
@@ -115,8 +115,8 @@ const inputMode = computed(() =>
 
 .input-field:focus-visible {
   outline: none;
-  border-color: var(--color-navy);
-  box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.2);
+  border-color: var(--focus-color);
+  box-shadow: var(--focus-ring);
 }
 
 .input-unit {
@@ -125,17 +125,17 @@ const inputMode = computed(() =>
 
 .explanation {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border-inline-start: 4px solid;
 }
 
 .explanation--correct {
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
   border-color: var(--color-success);
 }
 
 .explanation--wrong {
-  background-color: rgba(243, 156, 18, 0.08);
+  background-color: var(--tint-warning);
   border-color: var(--color-warning);
 }
 

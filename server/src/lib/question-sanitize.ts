@@ -66,6 +66,7 @@ export function sanitizeQuestionForStudent(
 ): Record<string, unknown> {
   const copy: Record<string, unknown> = { ...q };
   delete copy.explanation;
+  delete copy.correctOptionId;
 
   const qid = typeof copy.id === 'string' ? copy.id : '';
   const seedBase = opts?.seed ? `${opts.seed}:${qid}` : qid || 'edunor';

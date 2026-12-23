@@ -31,7 +31,7 @@ const labels: Partial<Record<QuestionType, string>> = {
 .quiz-placeholder {
   padding: var(--space-xl);
   background: var(--bg-section);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 1px dashed var(--border-color);
   text-align: center;
 }

@@ -162,17 +162,17 @@ const isCorrect = computed(() => gradeAnswer(props.question, props.selectedOptio
   padding: var(--space-md);
   background: var(--bg-card);
   border: 2px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 
 .matching-row--ok {
   border-color: var(--color-success);
-  background: rgba(39, 174, 96, 0.06);
+  background: var(--tint-success);
 }
 
 .matching-row--bad {
   border-color: var(--color-error);
-  background: rgba(231, 76, 60, 0.06);
+  background: var(--tint-error);
 }
 
 .matching-left {
@@ -189,9 +189,9 @@ const isCorrect = computed(() => gradeAnswer(props.question, props.selectedOptio
 .matching-select {
   width: 100%;
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 2px solid var(--border-color);
-  background: var(--bg-section);
+  background-color: var(--bg-section);
   font: inherit;
   cursor: pointer;
 }
@@ -203,18 +203,18 @@ const isCorrect = computed(() => gradeAnswer(props.question, props.selectedOptio
 
 .explanation {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border-inline-start: 4px solid;
   margin-top: var(--space-sm);
 }
 
 .explanation--correct {
-  background-color: rgba(39, 174, 96, 0.08);
+  background-color: var(--tint-success);
   border-color: var(--color-success);
 }
 
 .explanation--wrong {
-  background-color: rgba(243, 156, 18, 0.08);
+  background-color: var(--tint-warning);
   border-color: var(--color-warning);
 }
 

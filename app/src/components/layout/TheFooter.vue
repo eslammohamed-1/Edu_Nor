@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '@/components/common/AppIcon.vue';
+
+const year = new Date().getFullYear();
 </script>
 
 <template>
@@ -7,17 +9,17 @@ import AppIcon from '@/components/common/AppIcon.vue';
     <div class="container footer-grid">
       <div class="footer-brand">
         <div class="navbar-logo mb-md">
-          <AppIcon name="GraduationCap" :size="32" color="var(--color-gold)" />
-          <span class="logo-text font-en">Edu<span class="text-gold">Nor</span></span>
+          <AppIcon name="GraduationCap" :size="32" color="var(--logo-accent)" />
+          <span class="logo-text font-en">Edu<span class="logo-accent">Nor</span></span>
         </div>
-        <p class="text-gray-400 font-ar">
+        <p class="footer-about font-ar">
           إديو نور هي منصة تعليمية تهدف إلى تبسيط المناهج الدراسية وتقديمها بشكل تفاعلي وذكي للطلاب في جميع المراحل.
         </p>
       </div>
 
       <div class="footer-links">
         <h4 class="text-white mb-md font-ar">روابط سريعة</h4>
-        <ul class="flex flex-col gap-sm">
+        <ul class="footer-list">
           <li><RouterLink to="/" class="f-link">الرئيسية</RouterLink></li>
           <li><RouterLink to="/subjects" class="f-link">المواد الدراسية</RouterLink></li>
           <li><RouterLink to="/subjects" class="f-link">الكورسات</RouterLink></li>
@@ -40,7 +42,7 @@ import AppIcon from '@/components/common/AppIcon.vue';
     
     <div class="footer-bottom text-center">
       <div class="container">
-        <p class="text-gray-500 font-en">© 2024 EduNor. All rights reserved.</p>
+        <p class="copyright font-en" dir="ltr">© {{ year }} EduNor. All rights reserved.</p>
       </div>
     </div>
   </footer>
@@ -48,9 +50,11 @@ import AppIcon from '@/components/common/AppIcon.vue';
 
 <style scoped>
 .the-footer {
-  background-color: var(--color-navy-dark);
-  padding-top: var(--space-3xl);
-  color: var(--color-gray-100);
+  --logo-main: var(--on-surface-brand);
+  --logo-accent: var(--on-surface-brand-accent);
+  background-color: var(--surface-brand);
+  padding-top: var(--space-2xl);
+  color: var(--on-surface-brand-muted);
   margin-top: auto;
 }
 
@@ -61,14 +65,6 @@ import AppIcon from '@/components/common/AppIcon.vue';
   padding-bottom: var(--space-2xl);
 }
 
-@media (max-width: 768px) {
-  .footer-grid {
-    grid-template-columns: 1fr;
-    text-align: center;
-  }
-  .navbar-logo, .flex { justify-content: center; }
-}
-
 .navbar-logo {
   display: flex;
   align-items: center;
@@ -76,38 +72,60 @@ import AppIcon from '@/components/common/AppIcon.vue';
 }
 
 .logo-text {
-  font-size: 1.5rem;
+  font-size: var(--text-h2);
   font-weight: var(--weight-bold);
-  color: var(--color-white);
+  color: var(--logo-main);
 }
 
-.text-gray-400 { color: var(--color-gray-400); }
-.text-gray-500 { color: var(--color-gray-600); }
-.text-white { color: var(--color-white); }
+.text-white { color: var(--on-surface-brand); }
+
+.footer-list {
+  display: flex;
+  flex-direction: column;
+}
 
 .f-link {
-  color: var(--color-gray-400);
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--on-surface-brand-muted);
   transition: color 0.2s;
 }
 
 .f-link:hover {
-  color: var(--color-gold);
+  color: var(--on-surface-brand-accent);
 }
 
 .social-icon {
-  color: var(--color-gray-100);
-  transition: transform 0.2s, color 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--on-surface-brand-muted);
+  transition: color 0.2s;
 }
 
 .social-icon:hover {
-  transform: translateY(-3px);
-  color: var(--color-gold);
+  color: var(--on-surface-brand-accent);
 }
 
 .footer-bottom {
-  padding: var(--space-lg) 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-block: var(--space-lg);
+  border-top: 1px solid color-mix(in srgb, var(--on-surface-brand) 8%, transparent);
+  font-size: var(--text-body-sm);
 }
 
 .mb-md { margin-bottom: var(--space-md); }
+
+@media (max-width: 768px) {
+  .footer-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-lg);
+    padding-bottom: var(--space-lg);
+    text-align: center;
+  }
+  .navbar-logo, .flex { justify-content: center; }
+  .footer-list { align-items: center; }
+}
 </style>

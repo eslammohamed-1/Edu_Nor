@@ -1,0 +1,39 @@
+/* القوائم المنسدلة الأصلية بنفس شكل AppInput */
+select {
+  appearance: none;
+  height: 48px;
+  padding-block: 0;
+  padding-inline: var(--space-md) 40px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-input);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235A6472' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 16px center;
+  color: var(--text-primary);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+[dir="ltr"] select, select[dir="ltr"] { background-position: right 16px center; }
+
+[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A0AEC0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+
+/* مساحة السهم حتى لو أعادت الصفحة ضبط padding */
+select:not([multiple]):not([size]) { padding-inline-end: 40px; }
+
+select:focus { border-color: var(--focus-color); }
+select:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+select:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* المضغوطة داخل الجداول وأشرطة الفلترة */
+table select, .filter-bar select {
+  height: 40px;
+  font-size: var(--text-body-sm);
+}
+
+select[multiple], select[size] {
+  height: auto;
+  background-image: none;
+  padding-inline: var(--space-md);
+}

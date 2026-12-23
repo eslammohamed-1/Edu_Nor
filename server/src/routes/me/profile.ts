@@ -4,6 +4,8 @@ import { prisma } from '../../db.js';
 import { toPublicUser } from '../../lib/user-mapper.js';
 import { hashPassword, verifyPassword } from '../../lib/password.js';
 import { evaluatePasswordPolicy } from '../../lib/passwordPolicy.js';
+import { revokeUserSessions, startSession } from '../../lib/session.js';
+import type { Env } from '../../env.js';
 
 function requireUser(req: import('fastify').FastifyRequest, reply: import('fastify').FastifyReply) {
   if (!req.authUser) {
@@ -25,7 +27,7 @@ const changePasswordSchema = z.object({
   confirmNewPassword: z.string().min(10)
 });
 
-export const meProfileRoutes: FastifyPluginAsync = async (app) => {
+export const meProfileRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env }) => {
   /** تحديث الملف الشخصي (اسم، تليفون، صف) */
   app.patch(
     '/me/profile',
@@ -141,10 +143,12 @@ export const meProfileRoutes: FastifyPluginAsync = async (app) => {
       }
 
       const newHash = await hashPassword(parsed.data.newPassword);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash: newHash }
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: user.id }, data: { passwordHash: newHash } });
+        await revokeUserSessions(tx, user.id);
       });
+      // كل الأجهزة التانية تخرج، والجهاز الحالي يكمل بجلسة جديدة
+      await startSession(env, req, reply, dbUser);
 
       return reply.send({ ok: true });
     }

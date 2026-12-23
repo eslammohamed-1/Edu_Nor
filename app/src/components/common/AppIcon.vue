@@ -2,7 +2,6 @@
 import { computed } from 'vue';
 import type { Component } from 'vue';
 import {
-  AlertCircle,
   AlertTriangle,
   Archive,
   ArrowRight,
@@ -11,6 +10,8 @@ import {
   Banknote,
   BarChart3,
   Bell,
+  Bookmark,
+  BookmarkCheck,
   BookMarked,
   BookOpen,
   BookX,
@@ -30,6 +31,7 @@ import {
   Clock,
   Cloud,
   Compass,
+  AlertCircle,
   Copy,
   CreditCard,
   Crown,
@@ -61,13 +63,16 @@ import {
   Lightbulb,
   Link2,
   ListChecks,
+  Loader2,
   Lock,
   LogIn,
   LogOut,
+  MailWarning,
   Menu,
   MonitorSmartphone,
   Moon,
   MousePointer,
+  NotebookPen,
   Palette,
   Pencil,
   Percent,
@@ -124,6 +129,11 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const iconMap: Record<string, Component> = {
+  NotebookPen,
+  MailWarning,
+  Loader2,
+  BookmarkCheck,
+  Bookmark,
   AlertCircle,
   AlertTriangle,
   Archive,

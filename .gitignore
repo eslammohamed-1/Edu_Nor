@@ -28,3 +28,6 @@ Thumbs.db
 
 # PostgreSQL backups (may contain PII)
 backups/
+
+# Learner export written on register (names, emails, phones)
+data/csv/private/

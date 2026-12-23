@@ -47,7 +47,7 @@ const initials = computed(() => {
 .widget {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: var(--space-lg);
   text-align: center;
   display: flex;
@@ -60,7 +60,7 @@ const initials = computed(() => {
   width: 88px;
   height: 88px;
   border-radius: var(--radius-full);
-  background: var(--gradient-primary);
+  background: var(--gradient-brand);
   background-size: cover;
   background-position: center;
   display: flex;
@@ -68,17 +68,17 @@ const initials = computed(() => {
   justify-content: center;
   color: var(--color-white);
   margin-bottom: var(--space-xs);
-  border: 3px solid var(--color-gold);
+  border: 3px solid var(--color-selected-border);
 }
 
 .initials {
-  font-size: 1.75rem;
+  font-size: var(--text-h1);
   font-weight: var(--weight-bold);
 }
 
 .user-name {
   font-size: var(--text-h4);
-  color: var(--color-navy);
+  color: var(--text-brand);
   font-weight: var(--weight-bold);
 }
 
@@ -99,8 +99,8 @@ const initials = computed(() => {
   align-items: center;
   gap: var(--space-xxs);
   padding: var(--space-xxs) var(--space-sm);
-  background-color: rgba(244, 168, 37, 0.1);
-  color: var(--color-gold-dark);
+  background-color: var(--tint-brand);
+  color: var(--text-link);
   border-radius: var(--radius-full);
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);

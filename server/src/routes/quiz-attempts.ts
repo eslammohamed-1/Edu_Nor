@@ -6,6 +6,7 @@ import { loadEnv } from '../env.js';
 import { awardQuizPass } from '../lib/gamification.js';
 import { tryIssueQuizPassCertificate } from '../lib/certificates.js';
 import { findLearnerQuizById } from '../lib/quiz-content.js';
+import { ensureQuizRow } from '../lib/sync-quizzes-relational.js';
 import {
   parseQuizAnswerEnvelope,
   envelopeToRawString,
@@ -232,6 +233,7 @@ export const quizAttemptsRoutes: FastifyPluginAsync = async (app) => {
         if (!found) {
           return reply.status(404).send({ error: 'الاختبار غير موجود أو غير متاح' });
         }
+        await ensureQuizRow(quizId);
         snapshot = found;
         subjectId = typeof found.subjectId === 'string' ? found.subjectId : null;
         grade = typeof found.grade === 'string' ? found.grade : null;
@@ -838,7 +840,8 @@ export const quizAttemptsRoutes: FastifyPluginAsync = async (app) => {
       await recordStudentQuestionHistory(user.id, historyEntries);
 
       if (passed) {
-        if (attempt.quizId) {
+        // التدريب يكشف الإجابات قبل التسليم، فالشهادة من وضع الاختبار فقط
+        if (attempt.quizId && attempt.mode === 'exam') {
           void tryIssueQuizPassCertificate(certEnv, user.id, attempt.quizId).catch((err) => {
             req.log.warn({ err }, 'issue quiz certificate failed');
           });

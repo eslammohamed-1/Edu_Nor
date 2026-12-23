@@ -35,8 +35,7 @@ withDefaults(defineProps<Props>(), {
 <style scoped>
 .app-card {
   background-color: var(--bg-card);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -45,14 +44,17 @@ withDefaults(defineProps<Props>(), {
 }
 
 .app-card--hoverable:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .p-none { padding: 0; }
 .p-sm { padding: var(--space-sm); }
 .p-md { padding: var(--space-lg); }
 .p-lg { padding: var(--space-xl); }
+
+@media (max-width: 768px) {
+  .p-md, .p-lg { padding: var(--space-md); }
+}
 
 .card-header {
   border-bottom: 1px solid var(--border-color);

@@ -45,10 +45,10 @@ const classes = computed(() => [
   align-items: center;
   justify-content: center;
   position: relative;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   font-weight: var(--weight-semibold);
   cursor: pointer;
-  border: 1.5px solid transparent;
+  border: 1px solid transparent;
   white-space: nowrap;
 }
 
@@ -57,23 +57,30 @@ const classes = computed(() => [
   cursor: not-allowed;
 }
 
+.btn-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 /* Sizes */
 .app-btn--sm {
-  padding: var(--space-xxs) var(--space-md);
-  font-size: var(--text-body-sm);
   height: 36px;
+  padding-inline: var(--space-md);
+  font-size: var(--text-body-sm);
 }
 
 .app-btn--md {
-  padding: var(--space-xs) var(--space-lg);
-  font-size: var(--text-body);
-  height: 44px;
+  height: 40px;
+  padding-inline: var(--space-md);
+  font-size: var(--text-body-sm);
 }
 
 .app-btn--lg {
-  padding: var(--space-md) var(--space-xl);
-  font-size: var(--text-body-lg);
-  height: 52px;
+  height: 48px;
+  padding-inline: 20px;
+  font-size: var(--text-body);
 }
 
 .app-btn--block {
@@ -83,42 +90,42 @@ const classes = computed(() => [
 
 /* Variants */
 .app-btn--primary {
-  background-color: var(--color-gold);
-  color: var(--color-navy);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
 }
 
 .app-btn--primary:hover:not(:disabled) {
-  background-color: var(--color-gold-dark);
-  box-shadow: var(--shadow-gold);
+  background-color: var(--color-action-hover);
 }
 
 .app-btn--secondary {
   background-color: transparent;
-  border-color: var(--color-navy);
-  color: var(--color-navy);
+  border-color: var(--color-action-secondary);
+  color: var(--color-action-secondary);
 }
 
 .app-btn--secondary:hover:not(:disabled) {
-  background-color: var(--color-navy);
-  color: var(--color-white);
+  background-color: var(--color-action-secondary);
+  border-color: var(--color-action-secondary);
+  color: var(--color-on-action-secondary);
 }
 
 .app-btn--ghost {
   background-color: transparent;
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 
 .app-btn--ghost:hover:not(:disabled) {
-  background-color: rgba(30, 58, 95, 0.08);
+  background-color: var(--tint-brand);
 }
 
 .app-btn--danger {
-  background-color: var(--color-error);
+  background-color: var(--color-error-strong);
   color: var(--color-white);
 }
 
 .app-btn--danger:hover:not(:disabled) {
-  background-color: #C0392B;
+  background-color: color-mix(in srgb, var(--color-error-strong) 85%, black);
 }
 
 /* Loading Spinner */
@@ -126,7 +133,7 @@ const classes = computed(() => [
   position: absolute;
   width: 20px;
   height: 20px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
   border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;

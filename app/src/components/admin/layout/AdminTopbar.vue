@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import AppIcon from '@/components/common/AppIcon.vue';
+import NotificationBell from '@/components/common/NotificationBell.vue';
 import { useAuth } from '@/composables/useAuth';
 import { useTheme } from '@/composables/useTheme';
 import { useImpersonate } from '@/composables/useImpersonate';
@@ -18,7 +19,6 @@ const impersonate = useImpersonate();
 const showUserMenu = ref(false);
 const searchQ = ref('');
 const searchOpen = ref(false);
-const showNotifications = ref(false);
 
 const flatNav = computed(() =>
   adminNavSections.flatMap(s => s.links.map(l => ({ ...l, section: s.title })))
@@ -43,12 +43,6 @@ function blurSearch() {
     searchOpen.value = false;
   }, 180);
 }
-
-const notifications = [
-  { id: '1', text: 'تم نشر كورس جديد (عرض تجريبي)', time: 'منذ ساعة', icon: 'GraduationCap' },
-  { id: '2', text: '٣ مستخدمين سجلوا اليوم (محاكاة)', time: 'منذ ٣ ساعات', icon: 'UserPlus' },
-  { id: '3', text: 'نسخة احتياطية مقترحة أسبوعياً', time: 'أمس', icon: 'Database' }
-];
 
 async function handleLogout() {
   await logout();
@@ -107,27 +101,7 @@ function stopImpersonate() {
     </div>
 
     <div class="topbar-end">
-      <div class="notif-wrap">
-        <button
-          type="button"
-          class="icon-btn"
-          aria-label="الإشعارات"
-          @click="showNotifications = !showNotifications"
-        >
-          <AppIcon name="Bell" :size="18" />
-          <span class="notif-dot"></span>
-        </button>
-        <div v-if="showNotifications" class="notif-dropdown font-ar" @mouseleave="showNotifications = false">
-          <p class="notif-head">إشعارات (تجريبي)</p>
-          <button v-for="n in notifications" :key="n.id" type="button" class="notif-item">
-            <AppIcon :name="n.icon" :size="16" />
-            <span>
-              {{ n.text }}
-              <small>{{ n.time }}</small>
-            </span>
-          </button>
-        </div>
-      </div>
+      <NotificationBell />
 
       <button type="button" class="icon-btn" @click="toggleTheme" :title="isDark ? 'وضع النهار' : 'وضع الليل'">
         <AppIcon :name="isDark ? 'Sun' : 'Moon'" :size="18" />
@@ -172,20 +146,19 @@ function stopImpersonate() {
   border-bottom: 1px solid var(--border-color);
   z-index: var(--z-sticky);
 }
-.mobile-menu-btn { display: none; background: none; border: none; cursor: pointer; color: var(--text-primary); padding: 0.5rem; border-radius: var(--radius-md); }
+.mobile-menu-btn { display: none; background: none; border: none; cursor: pointer; color: var(--text-primary); padding: var(--space-xs); border-radius: var(--radius-sm); }
 @media (max-width: 768px) { .mobile-menu-btn { display: flex; align-items: center; } }
 
 .impersonate-banner {
   flex: 1;
-  display: flex; align-items: center; gap: 0.5rem;
-  padding: 0.4rem 0.75rem;
-  background: #fff3cd;
-  color: #856404;
-  border-radius: var(--radius-md);
-  font-size: 0.8125rem;
+  display: flex; align-items: center; gap: var(--space-xs);
+  padding: 6px var(--space-sm);
+  background: var(--tint-warning);
+  color: var(--text-warning);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-caption);
   font-weight: 600;
 }
-[data-theme="dark"] .impersonate-banner { background: #4e3c00; color: #ffc107; }
 .stop-btn { background: none; border: none; cursor: pointer; text-decoration: underline; color: inherit; font-size: inherit; padding: 0; font-weight: 700; }
 
 .topbar-search {
@@ -198,8 +171,8 @@ function stopImpersonate() {
 .search-inner {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0.75rem;
+  gap: var(--space-xs);
+  padding: 6px var(--space-sm);
   background: var(--bg-section);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-full);
@@ -210,7 +183,7 @@ function stopImpersonate() {
   min-width: 0;
   border: none;
   background: transparent;
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   color: var(--text-primary);
   outline: none;
 }
@@ -221,7 +194,7 @@ function stopImpersonate() {
   right: 0;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   z-index: calc(var(--z-dropdown) + 1);
   max-height: 280px;
@@ -230,91 +203,41 @@ function stopImpersonate() {
 .search-hit {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-xs);
   width: 100%;
-  padding: 0.625rem 1rem;
+  padding: var(--space-sm) var(--space-md);
   border: none;
   background: none;
   cursor: pointer;
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   color: var(--text-primary);
   text-align: right;
 }
 .search-hit:hover { background: var(--bg-section); }
 .hit-section {
   margin-inline-start: auto;
-  font-size: 0.7rem;
+  font-size: var(--text-caption);
   color: var(--text-muted);
 }
 .search-empty {
-  padding: 1rem;
+  padding: var(--space-md);
   text-align: center;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
 }
 
 .topbar-end { margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-sm); }
-.notif-wrap { position: relative; }
-.notif-dot {
-  position: absolute;
-  top: 6px;
-  inset-inline-end: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-error);
-}
-.notif-dropdown {
-  position: absolute;
-  inset-inline-end: 0;
-  top: calc(100% + 6px);
-  width: 280px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  z-index: var(--z-dropdown);
-  padding: 0.5rem 0;
-}
-.notif-head {
-  padding: 0.35rem 1rem 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  border-bottom: 1px solid var(--border-color);
-}
-.notif-item {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-start;
-  width: 100%;
-  padding: 0.6rem 1rem;
-  border: none;
-  background: none;
-  cursor: pointer;
-  text-align: right;
-  font-size: 0.8125rem;
-  color: var(--text-primary);
-}
-.notif-item:hover { background: var(--bg-section); }
-.notif-item small {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-}
-
 @media (max-width: 768px) {
   .topbar-search { display: none; }
 }
-.icon-btn { background: none; border: none; cursor: pointer; color: var(--text-secondary); padding: 0.5rem; border-radius: var(--radius-md); transition: all var(--duration-fast); display: flex; align-items: center; }
+.icon-btn { background: none; border: none; cursor: pointer; color: var(--text-secondary); padding: var(--space-xs); border-radius: var(--radius-sm); transition: all var(--duration-fast); display: flex; align-items: center; }
 .icon-btn:hover { background: var(--bg-section); color: var(--text-primary); }
 
 .user-menu-wrap { position: relative; }
-.user-btn { display: flex; align-items: center; gap: 0.5rem; background: none; border: none; cursor: pointer; padding: 0.4rem 0.75rem; border-radius: var(--radius-md); color: var(--text-primary); transition: background var(--duration-fast); }
+.user-btn { display: flex; align-items: center; gap: var(--space-xs); background: none; border: none; cursor: pointer; padding: 6px var(--space-sm); border-radius: var(--radius-sm); color: var(--text-primary); transition: background var(--duration-fast); }
 .user-btn:hover { background: var(--bg-section); }
-.user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--gradient-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.875rem; font-weight: 700; }
-.user-name { font-size: 0.875rem; font-weight: 600; }
+.user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--gradient-brand); color: var(--color-on-action); display: flex; align-items: center; justify-content: center; font-size: var(--text-body-sm); font-weight: 700; }
+.user-name { font-size: var(--text-body-sm); font-weight: 600; }
 
 .user-dropdown {
   position: absolute;
@@ -322,18 +245,18 @@ function stopImpersonate() {
   top: calc(100% + 4px);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   min-width: 200px;
   overflow: hidden;
   z-index: var(--z-dropdown);
 }
 .dd-item {
-  display: flex; align-items: center; gap: 0.5rem;
-  padding: 0.625rem 1rem;
+  display: flex; align-items: center; gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
   color: var(--text-primary);
   text-decoration: none;
-  font-size: 0.875rem;
+  font-size: var(--text-body-sm);
   background: none;
   border: none;
   width: 100%;
@@ -341,6 +264,8 @@ function stopImpersonate() {
   transition: background var(--duration-fast);
 }
 .dd-item:hover { background: var(--bg-section); }
-.dd-divider { height: 1px; background: var(--border-color); margin: 0.25rem 0; }
-.dd-logout { color: var(--color-error); }
+.dd-divider { height: 1px; background: var(--border-color); margin: var(--space-xxs) 0; }
+.dd-logout { color: var(--text-error); }
+
+.search-input { min-height: 32px; }
 </style>

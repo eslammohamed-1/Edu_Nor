@@ -147,7 +147,7 @@ function formatDate(iso: string): string {
   padding: var(--space-2xl) var(--space-md);
   background: radial-gradient(
     ellipse 120% 80% at 50% 0%,
-    color-mix(in srgb, var(--color-gold) 12%, transparent),
+    color-mix(in srgb, var(--color-action) 12%, transparent),
     transparent 55%
   );
 }
@@ -155,9 +155,9 @@ function formatDate(iso: string): string {
 .verify-card {
   width: 100%;
   max-width: 480px;
-  background: var(--color-surface);
-  border: 1px solid color-mix(in srgb, var(--color-navy) 12%, transparent);
-  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  border: 1px solid color-mix(in srgb, var(--color-action) 12%, transparent);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   padding: var(--space-2xl);
 }
@@ -170,14 +170,14 @@ function formatDate(iso: string): string {
 .brand-mark {
   display: block;
   font-weight: 700;
-  color: var(--color-navy);
-  font-size: 1.25rem;
+  color: var(--text-brand);
+  font-size: var(--text-h3);
 }
 
 .brand-sub {
   display: block;
-  font-size: 0.9rem;
-  margin-top: 4px;
+  font-size: var(--text-body-sm);
+  margin-top: var(--space-xxs);
 }
 
 .state {
@@ -186,14 +186,14 @@ function formatDate(iso: string): string {
 }
 
 .state--err .state-icon {
-  color: var(--color-danger, #c0392b);
+  color: var(--text-error);
   margin-bottom: var(--space-md);
 }
 
 .home-link {
   display: inline-block;
   margin-top: var(--space-lg);
-  color: var(--color-teal);
+  color: var(--text-link);
 }
 
 .result {
@@ -202,17 +202,17 @@ function formatDate(iso: string): string {
 }
 
 .result--ok .result-icon {
-  color: var(--color-success, #1b8f5a);
+  color: var(--text-success);
 }
 
 .result--warn .result-icon--warn {
-  color: var(--color-gold);
+  color: var(--text-link);
 }
 
 .result-title {
   font-family: var(--font-ar);
-  font-size: 1.5rem;
-  color: var(--color-navy);
+  font-size: var(--text-h2);
+  color: var(--text-brand);
   margin: var(--space-md) 0 var(--space-sm);
 }
 
@@ -224,13 +224,13 @@ function formatDate(iso: string): string {
 .details {
   margin: 0;
   padding: var(--space-lg);
-  border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--color-navy) 4%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-action) 4%, transparent);
 }
 
 .detail-row {
   display: grid;
-  gap: 4px;
+  gap: var(--space-xxs);
   margin-bottom: var(--space-md);
 }
 
@@ -239,27 +239,27 @@ function formatDate(iso: string): string {
 }
 
 .detail-row dt {
-  font-size: 0.82rem;
-  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
 }
 
 .detail-row dd {
   margin: 0;
   font-weight: 600;
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .fine-print {
   margin-top: var(--space-xl);
-  font-size: 0.82rem;
+  font-size: var(--text-caption);
   text-align: center;
 }
 
 .cid {
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
   word-break: break-all;
-  background: color-mix(in srgb, var(--color-navy) 8%, transparent);
+  background: color-mix(in srgb, var(--color-action) 8%, transparent);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 </style>

@@ -3,12 +3,7 @@ import { test, expect } from '@playwright/test';
 function loginCredentials(): { email: string; password: string } | null {
   const email = process.env.E2E_LOGIN_EMAIL?.trim();
   const password = process.env.E2E_LOGIN_PASSWORD;
-  if (email && password) return { email, password };
-  if (process.env.CI) return null;
-  return {
-    email: 'admin@edunor.local',
-    password: 'AdminDemo2026!'
-  };
+  return email && password ? { email, password } : null;
 }
 
 async function appReachable(baseURL: string | undefined): Promise<boolean> {

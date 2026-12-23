@@ -26,12 +26,16 @@ const envSchema = z.object({
   SUPER_ADMIN_PASSWORD: z.string().min(8),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
   COOKIE_SECURE: envBool(false),
+  /**
+   * عدد الـ proxies الموثوقة أمام السيرفر (Cloud Run = 1، أو 2 لو قدامه load balancer).
+   * صفر = السيرفر مكشوف مباشرة، ويُتجاهل X-Forwarded-For لأن أي حد يقدر يزوّره.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   /** مجلد ملفات الواجهة المبنية (app/dist) عند الاستضافة الموحدة على Cloud Run */
   SERVE_STATIC_DIR: z.string().optional(),
   /** مجلد ملفات CSV في المستودع؛ افتراضيًا ../data/csv من مجلد تشغيل السيرفر */
   CSV_DATA_DIR: z.string().optional(),
   /** جذر بنك الأسئلة: `<repo>/data/question-bank` إن وُجد؛ أو مسار نسبي لمستودع المشروع */
-  QUESTION_BANK_ROOT: z.string().optional(),
   /** في الإنتاج اضبطها false — غالبًا true للتطوير المحلي عبر .env */
   ENABLE_API_DOCS: envBool(false),
   /** رابط الواجهة العام لروابط استعادة كلمة المرور */
@@ -44,6 +48,8 @@ const envSchema = z.object({
   SKIP_BREACH_CHECK: envBool(false),
   /** CSP: يسمح بالاتصال بهذه الأصول بالإضافة لـ self (مفصول بفواصل) */
   CSP_EXTRA_CONNECT_SRC: z.string().optional(),
+  /** CSP: مواقع إضافية مسموح بتضمينها في iframe غير يوتيوب وفيميو (مفصول بفواصل) */
+  CSP_EXTRA_FRAME_SRC: z.string().optional(),
   /** S3-compatible (MinIO محليًا) — كلها اختيارية حتى تفعيل الرفع */
   S3_ENDPOINT: z.string().optional(),
   S3_BUCKET: z.string().optional(),

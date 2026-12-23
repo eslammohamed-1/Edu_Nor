@@ -42,7 +42,15 @@ export interface SubjectInfo {
   color: string;
   order: number;
   questionCount?: number;
+  /** وحدات فيها أسئلة (من الخادم) */
+  units?: UnitInfo[];
   lessons: LessonInfo[];
+}
+
+export interface UnitInfo {
+  id: string;
+  title: string;
+  questionCount: number;
 }
 
 export interface LessonInfo {
@@ -59,6 +67,8 @@ export interface LessonInfo {
   unitTitle?: string | null;
   sessionType: SessionType;
   questionCount?: number;
+  /** للدرس اختبار منشور */
+  hasQuiz?: boolean;
   sections: SectionInfo[];
 }
 

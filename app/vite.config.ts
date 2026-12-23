@@ -25,8 +25,8 @@ export default defineConfig(({ command }) => ({
         description: 'منصة بنك الأسئلة والتدريب الذكي للطلاب',
         lang: 'ar',
         dir: 'rtl',
-        theme_color: '#1E3A5F',
-        background_color: '#0F172A',
+        theme_color: '#2457C5',
+        background_color: '#FFFFFF',
         display: 'standalone',
         icons: [
           {

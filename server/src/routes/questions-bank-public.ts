@@ -3,12 +3,8 @@ import type { Prisma, QuestionDifficulty } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import type { Env } from '../env.js';
-import {
-  readQuestionPayload,
-  listQuestionIdsOnDisk,
-  resolveQuestionBankRoot
-} from '../lib/question-bank-fs.js';
 import { sanitizeQuestionForStudent } from '../lib/question-sanitize.js';
+import { visibleQuestionsWhere } from '../lib/subscriptions.js';
 
 const bankQuerySchema = z.object({
   stage: z.string().min(1).optional(),
@@ -58,18 +54,10 @@ function dbRowToFullQuestion(row: {
   };
 }
 
-function asRecord(v: unknown): Record<string, unknown> | null {
-  return v != null && typeof v === 'object' && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : null;
-}
-
 export const questionsBankPublicRoutes: FastifyPluginAsync<{ env: Env }> = async (
   app,
   { env }
 ) => {
-  const root = resolveQuestionBankRoot(env.QUESTION_BANK_ROOT);
-
   app.get(
     '/questions-bank',
     {
@@ -108,14 +96,11 @@ export const questionsBankPublicRoutes: FastifyPluginAsync<{ env: Env }> = async
         return reply.status(400).send({ error: 'معاملات الفلترة غير صالحة' });
       }
       const f = parsed.data;
-      const hasFilters = Boolean(
-        f.stage || f.grade || f.subjectId || f.chapterId || f.lessonId || f.difficulty || f.type
-      );
-
       let dbRows: Awaited<ReturnType<typeof prisma.questionBankItem.findMany>> = [];
       try {
         dbRows = await prisma.questionBankItem.findMany({
           where: {
+            AND: [await visibleQuestionsWhere(req.authUser, env)],
             status: 'published',
             ...(f.stage ? { stage: f.stage } : {}),
             ...(f.grade ? { grade: f.grade } : {}),
@@ -133,24 +118,9 @@ export const questionsBankPublicRoutes: FastifyPluginAsync<{ env: Env }> = async
         dbRows = [];
       }
 
-      if (Array.isArray(dbRows) && dbRows.length > 0) {
-        const sanitized = dbRows.map((row) =>
-          sanitizeQuestionForStudent(dbRowToFullQuestion(row))
-        );
-        return reply.send({ questions: sanitized });
-      }
-
-      if (!hasFilters) {
-        const ids = listQuestionIdsOnDisk(root);
-        const diskQuestions: Record<string, unknown>[] = [];
-        for (const id of ids) {
-          const rec = asRecord(readQuestionPayload(root, id));
-          if (rec) diskQuestions.push(sanitizeQuestionForStudent(rec));
-        }
-        return reply.send({ questions: diskQuestions });
-      }
-
-      return reply.send({ questions: [] });
+      return reply.send({
+        questions: dbRows.map((row) => sanitizeQuestionForStudent(dbRowToFullQuestion(row)))
+      });
     }
   );
 
@@ -161,6 +131,11 @@ export const questionsBankPublicRoutes: FastifyPluginAsync<{ env: Env }> = async
         params: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
         response: {
           200: { type: 'object', additionalProperties: true },
+          402: {
+            type: 'object',
+            properties: { error: { type: 'string' }, code: { type: 'string' } },
+            required: ['error']
+          },
           404: {
             type: 'object',
             properties: { error: { type: 'string' } },
@@ -171,20 +146,18 @@ export const questionsBankPublicRoutes: FastifyPluginAsync<{ env: Env }> = async
     },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
-      try {
-        const row = await prisma.questionBankItem.findFirst({
-          where: { id, status: 'published' }
+      const row = await prisma.questionBankItem.findFirst({ where: { id, status: 'published' } });
+      if (!row) return reply.status(404).send({ error: 'السؤال غير موجود' });
+      const visible = await prisma.questionBankItem.count({
+        where: { AND: [{ id }, await visibleQuestionsWhere(req.authUser, env)] }
+      });
+      if (!visible) {
+        return reply.status(402).send({
+          error: 'هذا السؤال متاح للمشتركين فقط',
+          code: 'PAYWALL_SUBSCRIPTION_REQUIRED'
         });
-        if (row) {
-          return reply.send(sanitizeQuestionForStudent(dbRowToFullQuestion(row)));
-        }
-      } catch {
-        /* fallback to disk */
       }
-
-      const rec = asRecord(readQuestionPayload(root, id));
-      if (!rec) return reply.status(404).send({ error: 'السؤال غير موجود' });
-      return reply.send(sanitizeQuestionForStudent(rec));
+      return reply.send(sanitizeQuestionForStudent(dbRowToFullQuestion(row)));
     }
   );
 };

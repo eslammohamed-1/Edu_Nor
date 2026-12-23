@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { bootstrapQuizzesSnapshotIfEmpty, getLearnerQuizzesPayload } from '../lib/quiz-content.js';
+import { getLearnerQuizzesPayload } from '../lib/quiz-content.js';
 import { sanitizeQuizForStudent } from '../lib/question-sanitize.js';
 
 export const quizzesPublicRoutes: FastifyPluginAsync = async (app) => {
@@ -18,7 +18,6 @@ export const quizzesPublicRoutes: FastifyPluginAsync = async (app) => {
       }
     },
     async (_req, reply) => {
-      await bootstrapQuizzesSnapshotIfEmpty();
       const body = await getLearnerQuizzesPayload();
       const sanitized = (body.quizzes as Array<Record<string, unknown>>).map((q) =>
         sanitizeQuizForStudent(q)

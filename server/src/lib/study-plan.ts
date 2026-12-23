@@ -1,5 +1,6 @@
 import { prisma } from '../db.js';
 import type { Course, Chapter, Lesson, Subject } from '@prisma/client';
+import { getLessonIdsWithQuiz, getQuestionPlaces, readableTitle } from './question-places.js';
 
 export type StudyPlanLessonStatus = 'not_started' | 'in_progress' | 'completed';
 
@@ -45,6 +46,7 @@ function lessonStatus(
 
 /**
  * ترتيب كامل للدروس (مادة → كورس → فصل → درس) ثم أول درس غير مكتمل = «التالي».
+ * الدروس التي ليس لها أسئلة بعد لا تدخل الخطة.
  */
 export async function computeStudyPlanForUser(userId: string): Promise<StudyPlanResult> {
   const user = await prisma.user.findUnique({
@@ -56,9 +58,12 @@ export async function computeStudyPlanForUser(userId: string): Promise<StudyPlan
     return { nextLesson: null, items: [] };
   }
 
-  const progressRows = await prisma.lessonProgress.findMany({
-    where: { userId }
-  });
+  const [progressRows, places, lessonsWithQuestions] = await Promise.all([
+    prisma.lessonProgress.findMany({ where: { userId } }),
+    getQuestionPlaces({ stage: user.stage ?? undefined, grade: user.grade ?? undefined }),
+    getLessonIdsWithQuiz()
+  ]);
+  for (const p of places) if (p.lessonId) lessonsWithQuestions.add(p.lessonId);
   const progressByLesson = new Map(progressRows.map((p) => [p.lessonId, p]));
 
   const whereCourse: import('@prisma/client').Prisma.CourseWhereInput = {
@@ -103,7 +108,7 @@ export async function computeStudyPlanForUser(userId: string): Promise<StudyPlan
   for (const course of courses) {
     for (const chapter of course.chapters) {
       for (const lesson of chapter.lessons) {
-        ordered.push({ lesson, chapter, course });
+        if (lessonsWithQuestions.has(lesson.id)) ordered.push({ lesson, chapter, course });
       }
     }
   }
@@ -112,7 +117,7 @@ export async function computeStudyPlanForUser(userId: string): Promise<StudyPlan
     const pr = progressByLesson.get(row.lesson.id);
     return {
       lessonId: row.lesson.id,
-      title: row.lesson.title,
+      title: readableTitle(row.lesson.title, 'الدرس'),
       duration: row.lesson.duration,
       subjectId: row.course.subject.id,
       subjectName: row.course.subject.name,
@@ -120,7 +125,7 @@ export async function computeStudyPlanForUser(userId: string): Promise<StudyPlan
       courseId: row.course.id,
       courseTitle: row.course.title,
       chapterId: row.chapter.id,
-      chapterTitle: row.chapter.title,
+      chapterTitle: readableTitle(row.chapter.title, 'الوحدة'),
       status: lessonStatus(pr),
       isNext: false
     };

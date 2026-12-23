@@ -123,15 +123,15 @@ onMounted(async () => {
       <div class="toolbar-actions">
         <AppButton variant="ghost" class="font-ar" @click="copyVerifyLink">
           <AppIcon :name="copied ? 'Check' : 'Link2'" :size="18" />
-          <span style="margin-inline-start: 8px">{{ copied ? 'تم النسخ' : 'نسخ رابط التحقق' }}</span>
+          <span>{{ copied ? 'تم النسخ' : 'نسخ رابط التحقق' }}</span>
         </AppButton>
         <AppButton class="font-ar" variant="secondary" @click="printPage" :disabled="isDownloading">
           <AppIcon name="Printer" :size="18" />
-          <span style="margin-inline-start: 8px">طباعة</span>
+          <span>طباعة</span>
         </AppButton>
         <AppButton class="font-ar" @click="downloadPDF" :loading="isDownloading">
           <AppIcon name="Download" :size="18" />
-          <span style="margin-inline-start: 8px">تحميل PDF</span>
+          <span>تحميل PDF</span>
         </AppButton>
       </div>
     </header>
@@ -191,7 +191,7 @@ onMounted(async () => {
 .cert-page {
   max-width: 920px;
   margin: 0 auto;
-  padding: var(--space-xl) var(--space-md) var(--space-4xl);
+  padding: var(--page-top) var(--page-gutter) var(--page-bottom);
 }
 
 .cert-toolbar {
@@ -207,8 +207,8 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--color-teal);
-  font-size: 0.95rem;
+  color: var(--text-link);
+  font-size: var(--text-body);
 }
 
 .toolbar-actions {
@@ -223,7 +223,7 @@ onMounted(async () => {
 }
 
 .state--err {
-  color: var(--color-danger, #c0392b);
+  color: var(--text-error);
 }
 
 .cert-sheet {
@@ -231,19 +231,21 @@ onMounted(async () => {
 }
 
 .cert-frame {
+  /* الشهادة ورقة: تبقى فاتحة في الوضع الداكن لتُطبع على أبيض */
+  --bg-card: #FFFFFF;
+  --text-primary: var(--blue-800);
+  --text-secondary: #4A5568;
+  --text-brand: var(--blue-800);
+  --text-link: var(--blue-600);
+  --text-highlight: #8A5A00;
+  color: var(--text-primary);
+  print-color-adjust: exact;
   position: relative;
   padding: clamp(2.5rem, 6vw, 4rem) clamp(1.5rem, 4vw, 3rem);
-  border-radius: var(--radius-xl);
-  background: linear-gradient(
-    165deg,
-    color-mix(in srgb, var(--color-surface) 92%, #fff) 0%,
-    var(--color-surface) 40%,
-    color-mix(in srgb, var(--color-navy) 4%, var(--color-surface)) 100%
-  );
-  border: 2px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-navy) 8%, transparent),
-    var(--shadow-lg);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 2px solid var(--yellow-500);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
@@ -251,7 +253,7 @@ onMounted(async () => {
   position: absolute;
   width: 72px;
   height: 72px;
-  border: 2px solid color-mix(in srgb, var(--color-gold) 70%, transparent);
+  border: 2px solid var(--blue-800);
   pointer-events: none;
   opacity: 0.9;
 }
@@ -292,34 +294,34 @@ onMounted(async () => {
   display: flex;
   justify-content: center;
   margin-bottom: var(--space-md);
-  color: color-mix(in srgb, var(--color-gold) 85%, var(--color-navy));
+  color: var(--text-highlight);
 }
 
 .cert-kicker {
   text-align: center;
   letter-spacing: 0.04em;
-  font-size: 0.95rem;
+  font-size: var(--text-body);
   margin-bottom: var(--space-sm);
 }
 
 .cert-title {
   text-align: center;
   font-size: clamp(1.35rem, 3.5vw, 1.85rem);
-  color: var(--color-navy);
+  color: var(--text-brand);
   line-height: 1.35;
   margin: 0 0 var(--space-xl);
 }
 
 .cert-body {
   text-align: center;
-  font-size: 1.05rem;
+  font-size: var(--text-body);
   line-height: 1.75;
   max-width: 36rem;
   margin: 0 auto var(--space-xl);
 }
 
 .cert-name {
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .cert-meta {
@@ -332,24 +334,24 @@ onMounted(async () => {
 
 .meta-label {
   display: block;
-  font-size: 0.82rem;
-  color: var(--color-text-secondary);
-  margin-bottom: 4px;
+  font-size: var(--text-caption);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-xxs);
 }
 
 .meta-value {
   font-weight: 600;
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .meta-block--warn .meta-value {
-  color: var(--color-gold);
+  color: var(--red-600);
 }
 
 .cert-qr-section {
   margin-top: var(--space-2xl);
   padding-top: var(--space-lg);
-  border-top: 1px solid color-mix(in srgb, var(--color-navy) 10%, transparent);
+  border-top: 1px solid var(--blue-100);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -358,13 +360,13 @@ onMounted(async () => {
 }
 
 .cert-qr-text p {
-  font-size: 0.85rem;
+  font-size: var(--text-body-sm);
   margin: 2px 0;
 }
 
 .cert-qr-link {
   font-family: monospace;
-  color: var(--color-teal);
+  color: var(--text-link);
   word-break: break-all;
   max-width: 300px;
 }
@@ -381,7 +383,9 @@ onMounted(async () => {
 
   .cert-frame {
     box-shadow: none;
-    border: 2px solid #b8932e;
+    border: 2px solid var(--blue-800);
   }
 }
+
+.back-link { min-height: 32px; display: inline-flex; align-items: center; }
 </style>

@@ -70,7 +70,7 @@ async function remove(lessonId: string) {
 <template>
   <div class="my-notes container">
     <header class="head">
-      <h1 class="font-ar text-navy">ملاحظاتي</h1>
+      <h1 class="font-ar text-brand">ملاحظاتي</h1>
       <input
         v-model="q"
         class="search font-ar"
@@ -114,13 +114,16 @@ async function remove(lessonId: string) {
       </li>
     </ul>
 
-    <p v-if="!loading && !filtered.length" class="muted font-ar">لا ملاحظات بعد.</p>
+    <div v-if="!loading && !filtered.length" class="empty">
+      <AppIcon name="NotebookPen" :size="48" />
+      <p class="muted font-ar">لا ملاحظات بعد.</p>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .my-notes {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 720px;
 }
 
@@ -139,8 +142,9 @@ async function remove(lessonId: string) {
 
 .search {
   min-width: 220px;
+  min-height: 48px;
   padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-primary);
@@ -157,7 +161,7 @@ async function remove(lessonId: string) {
 
 .note-card {
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   padding: var(--space-md);
   background: var(--bg-card);
 }
@@ -170,16 +174,16 @@ async function remove(lessonId: string) {
 
 .lesson-link {
   font-weight: var(--weight-semibold);
-  color: var(--color-navy);
+  color: var(--text-link);
   text-decoration: none;
 }
 
 [data-theme='dark'] .lesson-link {
-  color: var(--color-gold);
+  color: var(--text-link);
 }
 
 .course {
-  margin: 4px 0 0;
+  margin: var(--space-xxs) 0 0;
   font-size: var(--text-body-sm);
 }
 
@@ -196,7 +200,7 @@ async function remove(lessonId: string) {
 
 .meta {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-caption);
   color: var(--text-muted);
   margin-top: var(--space-sm);
 }
@@ -222,10 +226,22 @@ async function remove(lessonId: string) {
 }
 
 .err {
-  color: var(--color-error);
+  color: var(--text-error);
 }
 
 .muted {
+  color: var(--text-muted);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-2xl) var(--space-md);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
   color: var(--text-muted);
 }
 </style>

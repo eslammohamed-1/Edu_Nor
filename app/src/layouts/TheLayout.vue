@@ -67,17 +67,18 @@ const needsVerification = computed(() => user.value && !user.value.emailVerified
 }
 
 .verification-banner {
-  background-color: var(--color-gold);
-  color: var(--color-navy);
-  padding: var(--space-sm) 0;
+  background-color: var(--tint-brand);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color);
+  padding-block: var(--space-xs);
 }
 
 .banner-inner {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  font-size: 0.9rem;
-  font-weight: 500;
+  gap: var(--space-sm);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
 }
 
 .banner-inner p {
@@ -87,23 +88,21 @@ const needsVerification = computed(() => user.value && !user.value.emailVerified
 
 .banner-icon {
   flex-shrink: 0;
+  color: var(--text-link);
 }
 
 .close-banner {
-  background: transparent;
-  border: none;
-  color: var(--color-navy);
-  cursor: pointer;
-  padding: 4px;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
-  opacity: 0.7;
+  border-radius: var(--radius-full);
 }
 
 .close-banner:hover {
-  opacity: 1;
-  background-color: rgba(0, 0, 0, 0.05);
+  background-color: var(--tint-brand);
 }
 </style>

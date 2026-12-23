@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
-import type { PaymentProvider, Prisma, SubscriptionPlan } from '@prisma/client';
+import type {
+  PaymentOrderStatus,
+  PaymentProvider,
+  Prisma,
+  SubscriptionPlan
+} from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import type { Env } from '../env.js';
@@ -115,39 +120,46 @@ export function serializePlan(plan: SubscriptionPlan) {
   };
 }
 
-export async function activateSubscriptionForUser(params: {
-  userId: string;
-  plan: { id: string; durationDays: number };
-  provider: PaymentProvider;
-  durationDaysOverride?: number;
-  redeemCodeId?: string | null;
-  paymentOrderId?: string | null;
-  metaJson?: Prisma.InputJsonValue;
-}) {
+const TRANSFER_REF_LOCK_KEY = 727003;
+
+/** عمليات الاشتراك لنفس الطالب تتم واحدة وراء الأخرى حتى لا يضيع أو يتكرر رصيد أيام. */
+export async function lockUserSubscriptions(
+  tx: Prisma.TransactionClient,
+  userId: string
+): Promise<void> {
+  await tx.$executeRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+}
+
+/** يجب استدعاؤها داخل transaction بعد lockUserSubscriptions. */
+export async function activateSubscriptionForUser(
+  tx: Prisma.TransactionClient,
+  params: {
+    userId: string;
+    plan: { id: string; durationDays: number };
+    provider: PaymentProvider;
+    durationDaysOverride?: number;
+    redeemCodeId?: string | null;
+    paymentOrderId?: string | null;
+    metaJson?: Prisma.InputJsonValue;
+  }
+) {
   const now = new Date();
   const durationDays = Math.max(1, params.durationDaysOverride ?? params.plan.durationDays);
 
-  let baseStart = now;
-  try {
-    const existing = await prisma.userSubscription.findFirst({
-      where: {
-        userId: params.userId,
-        planId: params.plan.id,
-        status: 'active',
-        expiresAt: { gt: now }
-      },
-      orderBy: { expiresAt: 'desc' }
-    });
-    if (existing && existing.expiresAt.getTime() > now.getTime()) {
-      baseStart = existing.expiresAt;
-    }
-  } catch {
-    /* keep baseStart = now */
-  }
-
+  // التجديد يُضاف بعد نهاية الاشتراك الحالي لنفس الباقة
+  const existing = await tx.userSubscription.findFirst({
+    where: {
+      userId: params.userId,
+      planId: params.plan.id,
+      status: 'active',
+      expiresAt: { gt: now }
+    },
+    orderBy: { expiresAt: 'desc' }
+  });
+  const baseStart = existing?.expiresAt ?? now;
   const expiresAt = new Date(baseStart.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
-  return prisma.userSubscription.create({
+  return tx.userSubscription.create({
     data: {
       userId: params.userId,
       planId: params.plan.id,
@@ -161,6 +173,115 @@ export async function activateSubscriptionForUser(params: {
     },
     include: { plan: true }
   });
+}
+
+/**
+ * يحوّل الطلب إلى «مدفوع» ويفعّل الاشتراك معًا، مرة واحدة فقط مهما تكرر الاستدعاء.
+ * يرجع null لو الطلب لا يطابق `claimable` (اتفعّل بالفعل مثلًا).
+ */
+export async function payOrderAndActivate(params: {
+  order: {
+    id: string;
+    userId: string;
+    provider: PaymentProvider;
+    transferRef: string | null;
+    plan: { id: string; durationDays: number };
+  };
+  claimable: Prisma.PaymentOrderWhereInput;
+  data?: Prisma.PaymentOrderUpdateManyMutationInput;
+  metaJson?: Prisma.InputJsonValue;
+}) {
+  const { order } = params;
+  return prisma.$transaction(async (tx) => {
+    if (order.provider === 'vodafone_cash' && order.transferRef) {
+      await assertTransferRefUnused(tx, order.transferRef, ['paid'], order.id);
+    }
+    await lockUserSubscriptions(tx, order.userId);
+    const claimed = await tx.paymentOrder.updateMany({
+      where: { AND: [{ id: order.id }, params.claimable] },
+      data: { ...params.data, status: 'paid', reviewedAt: new Date() }
+    });
+    if (claimed.count !== 1) return null;
+    return activateSubscriptionForUser(tx, {
+      userId: order.userId,
+      plan: order.plan,
+      provider: order.provider,
+      paymentOrderId: order.id,
+      metaJson: params.metaJson
+    });
+  });
+}
+
+/**
+ * يلغي اشتراك طلب مدفوع. لو الطالب جدّد فوقه، ينسحب من التجديد الجزء غير المستخدم من الطلب
+ * الملغي فقط، فتبقى أيام التجديد كاملة. يجب استدعاؤها بعد lockUserSubscriptions.
+ */
+export async function revokeOrderSubscriptions(
+  tx: Prisma.TransactionClient,
+  orderId: string
+): Promise<number> {
+  const now = new Date();
+  const subs = await tx.userSubscription.findMany({
+    where: { paymentOrderId: orderId, status: 'active' },
+    orderBy: { expiresAt: 'desc' }
+  });
+  for (const sub of subs) {
+    await tx.userSubscription.update({ where: { id: sub.id }, data: { status: 'canceled' } });
+    const samePlan = { userId: sub.userId, planId: sub.planId, status: 'active' as const };
+    const previous = await tx.userSubscription.findFirst({
+      where: { ...samePlan, expiresAt: { gt: now, lte: sub.expiresAt } },
+      orderBy: { expiresAt: 'desc' }
+    });
+    const unusedMs = sub.expiresAt.getTime() - (previous?.expiresAt ?? now).getTime();
+    if (unusedMs <= 0) continue;
+    const renewals = await tx.userSubscription.findMany({
+      where: { ...samePlan, expiresAt: { gt: sub.expiresAt } }
+    });
+    for (const renewal of renewals) {
+      await tx.userSubscription.update({
+        where: { id: renewal.id },
+        data: { expiresAt: new Date(renewal.expiresAt.getTime() - unusedMs) }
+      });
+    }
+  }
+  return subs.length;
+}
+
+/** نفس رقم العملية مكتوب بمسافات أو أرقام عربية أو حروف صغيرة يعتبر رقمًا واحدًا. */
+export function normalizeTransferRef(raw: string): string {
+  return raw
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\s\u200e\u200f]+/g, '')
+    .toUpperCase();
+}
+
+export class TransferRefUsedError extends Error {
+  constructor() {
+    super('رقم العملية مستخدم في طلب آخر. راجع الرقم، ولو صحيح تواصل مع الدعم.');
+    this.name = 'TransferRefUsedError';
+  }
+}
+
+/** يرمي TransferRefUsedError لو رقم التحويل موجود في طلب آخر بإحدى الحالات المحددة. */
+export async function assertTransferRefUnused(
+  tx: Prisma.TransactionClient,
+  transferRef: string,
+  statuses: PaymentOrderStatus[],
+  exceptOrderId?: string
+): Promise<void> {
+  const ref = normalizeTransferRef(transferRef);
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${TRANSFER_REF_LOCK_KEY}::int, hashtext(${ref}))`;
+  const other = await tx.paymentOrder.findFirst({
+    where: {
+      provider: 'vodafone_cash',
+      status: { in: statuses },
+      transferRef: { equals: ref, mode: 'insensitive' },
+      ...(exceptOrderId ? { NOT: { id: exceptOrderId } } : {})
+    },
+    select: { id: true }
+  });
+  if (other) throw new TransferRefUsedError();
 }
 
 export interface UserEntitlement {
@@ -291,5 +412,30 @@ export async function getUserEntitlement(
       expiresAt: s.expiresAt.toISOString()
     })),
     canAccessScope
+  };
+}
+
+/**
+ * شرط الأسئلة المسموح بعرضها: الكل لو الـ paywall مقفول أو للفريق أو لباقة شاملة،
+ * وغير كده أسئلة المعاينة المجانية مع نطاق باقات الطالب السارية.
+ */
+export async function visibleQuestionsWhere(
+  user: { id: string; role: string } | undefined,
+  env?: Env
+): Promise<Prisma.QuestionBankItemWhereInput> {
+  const access = user
+    ? await getUserEntitlement(user.id, user.role, env)
+    : { ...(await getPaywallConfig(env)), activeSubscriptions: [] };
+  const open = 'unlimited' in access ? access.unlimited : !access.enabled;
+  if (open) return {};
+  return {
+    OR: [
+      ...(access.allowFreePreviewAlways ? [{ isFreePreview: true }] : []),
+      ...access.activeSubscriptions.map((s) => ({
+        ...(s.stage ? { stage: s.stage } : {}),
+        ...(s.grade ? { grade: s.grade } : {}),
+        ...(s.subjectId ? { subjectId: s.subjectId } : {})
+      }))
+    ]
   };
 }

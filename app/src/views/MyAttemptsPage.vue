@@ -107,14 +107,14 @@ onMounted(() => {
   <div class="attempts-page container">
     <header class="page-head">
       <div>
-        <h1 class="font-ar text-navy">محاولاتي السابقة</h1>
+        <h1 class="font-ar text-brand">محاولاتي السابقة</h1>
         <p class="font-ar text-secondary">
           تابع سجل اختباراتك وجلسات التدريب وراجع إجاباتك مع الشرح في أي وقت.
         </p>
       </div>
       <AppButton @click="router.push('/practice')">
         <AppIcon name="Plus" :size="16" />
-        <span style="margin-inline-start: 6px">جلسة جديدة</span>
+        <span>جلسة جديدة</span>
       </AppButton>
     </header>
 
@@ -128,7 +128,7 @@ onMounted(() => {
 
     <div v-else-if="attempts.length === 0" class="state-card">
       <AppIcon name="History" :size="48" color="var(--text-muted)" />
-      <h2 class="font-ar text-navy">لا توجد محاولات بعد</h2>
+      <h2 class="font-ar text-brand">لا توجد محاولات بعد</h2>
       <p class="font-ar text-secondary">ابدأ أول جلسة تدريب أو اختبار من بنك الأسئلة ليظهر تقدمك هنا.</p>
       <AppButton @click="router.push('/practice')">ابدأ التدريب الآن</AppButton>
     </div>
@@ -140,8 +140,8 @@ onMounted(() => {
       <article v-for="item in attempts" :key="item.id" class="attempt-card">
         <div class="attempt-main">
           <div class="attempt-title-row">
-            <h3 class="font-ar text-navy">{{ item.title || 'جلسة اختبار' }}</h3>
-            <AppBadge :variant="item.mode === 'practice' ? 'teal' : 'primary'">
+            <h3 class="font-ar text-brand">{{ item.title || 'جلسة اختبار' }}</h3>
+            <AppBadge :variant="item.mode === 'practice' ? 'info' : 'primary'">
               {{ item.mode === 'practice' ? 'تدريب' : 'امتحان' }}
             </AppBadge>
             <AppBadge v-if="item.timedOut" variant="warning">انتهى الوقت</AppBadge>
@@ -162,7 +162,7 @@ onMounted(() => {
         <div class="attempt-actions">
           <AppButton variant="secondary" size="sm" @click="openDetail(item.id)">
             <AppIcon name="Eye" :size="16" />
-            <span style="margin-inline-start: 6px">مراجعة المحاولة</span>
+            <span>مراجعة المحاولة</span>
           </AppButton>
         </div>
       </article>
@@ -178,7 +178,7 @@ onMounted(() => {
       <div v-else-if="detailError" class="modal-state font-ar text-error">{{ detailError }}</div>
       <div v-else-if="selectedDetail" class="detail-body">
         <div class="detail-summary">
-          <AppBadge :variant="selectedDetail.mode === 'practice' ? 'teal' : 'primary'">
+          <AppBadge :variant="selectedDetail.mode === 'practice' ? 'info' : 'primary'">
             {{ selectedDetail.mode === 'practice' ? 'تدريب' : 'امتحان' }}
           </AppBadge>
           <span v-if="selectedDetail.score !== null && selectedDetail.total !== null" class="font-en detail-score">
@@ -247,7 +247,7 @@ onMounted(() => {
 
 <style scoped>
 .attempts-page {
-  padding: var(--space-2xl) var(--space-md) var(--space-4xl);
+  padding-block: var(--page-top) var(--page-bottom);
   max-width: 960px;
   margin: 0 auto;
 }
@@ -263,7 +263,7 @@ onMounted(() => {
 
 .page-head h1 {
   font-size: var(--text-h1);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-xxs);
 }
 
 .state-card {
@@ -276,7 +276,7 @@ onMounted(() => {
   padding: var(--space-3xl) var(--space-lg);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
 }
 
 .state-card--error {
@@ -302,7 +302,7 @@ onMounted(() => {
   padding: var(--space-lg);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
 }
 
 .attempt-main {
@@ -335,7 +335,7 @@ onMounted(() => {
 .attempt-meta span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xxs);
 }
 
 .modal-state {
@@ -344,7 +344,7 @@ onMounted(() => {
 }
 
 .text-error {
-  color: var(--color-error);
+  color: var(--text-error);
 }
 
 .detail-body {
@@ -364,7 +364,7 @@ onMounted(() => {
 
 .detail-score {
   font-weight: var(--weight-bold);
-  color: var(--color-navy);
+  color: var(--text-brand);
 }
 
 .review-list {
@@ -375,7 +375,7 @@ onMounted(() => {
 
 .review-item {
   padding: var(--space-md);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-color);
   background: var(--bg-section);
   display: flex;

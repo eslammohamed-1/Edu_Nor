@@ -61,10 +61,10 @@ const stageItems = computed(() => {
   padding: 0;
 }
 .back-btn:hover {
-  color: var(--color-navy);
+  color: var(--text-link);
 }
 .prompt {
-  color: var(--color-navy);
+  color: var(--text-brand);
   font-size: var(--text-body-lg);
   font-weight: var(--weight-semibold);
   margin-bottom: var(--space-lg);
@@ -83,7 +83,7 @@ const stageItems = computed(() => {
   min-height: 56px;
   padding: var(--space-md) var(--space-lg);
   border: 1.5px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--bg-card);
   color: var(--text-primary);
   font-size: var(--text-body);
@@ -97,7 +97,7 @@ const stageItems = computed(() => {
   transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
 }
 .choice-btn:hover:not(:disabled) {
-  border-color: var(--color-gold);
+  border-color: var(--color-selected-border);
   box-shadow: var(--shadow-md);
 }
 .choice-btn--disabled {
@@ -105,11 +105,13 @@ const stageItems = computed(() => {
   cursor: not-allowed;
 }
 .soon-badge {
-  font-size: 0.75rem;
+  font-size: var(--text-caption);
   font-weight: var(--weight-medium);
-  padding: 2px 8px;
+  padding: 2px var(--space-xs);
   border-radius: var(--radius-full);
   background: var(--bg-section);
   color: var(--text-muted);
 }
+
+.back-btn { min-height: 32px; }
 </style>

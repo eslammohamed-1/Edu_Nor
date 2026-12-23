@@ -116,11 +116,23 @@ describe('active grades & lightweight catalog routes', () => {
       }
     ] as unknown as Awaited<ReturnType<typeof prismaMock.course.findMany>>);
 
-    prismaMock.questionBankItem.groupBy
-      .mockResolvedValueOnce([{ subjectId: 'subj-phy', _count: { _all: 12 } }] as never)
-      .mockResolvedValueOnce([{ chapterId: 'ch-1', _count: { _all: 12 } }] as never)
-      .mockResolvedValueOnce([{ lessonId: 'les-1', _count: { _all: 12 } }] as never);
-    prismaMock.questionBankItem.count.mockResolvedValue(12);
+    const place = (over: object, n: number) => ({
+      stage: 'secondary',
+      grade: 'الصف الثالث الثانوي',
+      term: 1,
+      subjectId: 'subj-phy',
+      chapterId: 'ch-1',
+      lessonId: 'les-1',
+      ...over,
+      _count: { _all: n }
+    });
+    prismaMock.questionBankItem.groupBy.mockResolvedValue([
+      place({}, 9),
+      place({ lessonId: null }, 2),
+      place({ chapterId: null, lessonId: null, term: null }, 1),
+      // نفس المادة في صف آخر: لا تُحسب ضمن الصف الثالث الثانوي
+      place({ stage: 'prep', grade: 'الصف الأول الإعدادي', chapterId: null, lessonId: null }, 40)
+    ] as never);
 
     const res = await supertest(app.server).get('/api/v1/catalog/active');
 
@@ -131,8 +143,11 @@ describe('active grades & lightweight catalog routes', () => {
     expect(res.body.stages[0].slug).toBe('secondary');
     expect(res.body.stages[0].grades[0].name).toBe('الصف الثالث الثانوي');
     expect(res.body.stages[0].grades[0].terms[0].subjects[0].questionCount).toBe(12);
-    expect(res.body.stages[0].grades[0].terms[0].subjects[0].lessons[0].questionCount).toBe(12);
-    expect(res.body.questionCounts.total).toBe(12);
+    expect(res.body.stages[0].grades[0].terms[0].subjects[0].lessons[0].questionCount).toBe(9);
+    expect(res.body.stages[0].grades[0].terms[0].subjects[0].units).toEqual([
+      { id: 'ch-1', title: 'الوحدة الأولى', questionCount: 11 }
+    ]);
+    expect(res.body.questionCounts.total).toBe(52);
   });
 
   it('GET and PUT /api/v1/admin/active-grades read and update config for super_admin', async () => {

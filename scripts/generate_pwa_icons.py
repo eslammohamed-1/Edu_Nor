@@ -10,7 +10,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_LOGO = REPO_ROOT / "photo" / "logo.jpeg"
 OUT_DIR = REPO_ROOT / "app" / "public"
 
-NAVY = (30, 58, 95, 255)  # #1E3A5F
+BLUE = (36, 87, 197, 255)  # #2457C5
+YELLOW = (245, 170, 0, 255)  # #F5AA00
+# الحبر الأصلي في photo/logo.jpeg قبل تحويله لألوان الهوية الحالية
+SOURCE_NAVY_RED = 24
+SOURCE_GOLD_BLUE = 30
 WHITE_RGB = (255, 255, 255)
 WHITE_RGBA = (255, 255, 255, 255)
 TRANSPARENT = (0, 0, 0, 0)
@@ -34,6 +38,23 @@ def extract_emblem(logo: Image.Image) -> Image.Image:
     return top_region.crop((left, top, right, bottom)).convert("RGBA")
 
 
+def recolor(emblem: Image.Image) -> Image.Image:
+    """Repaint the navy/gold emblem in the current brand blue and yellow, keeping soft edges."""
+    out = Image.new("RGBA", emblem.size, WHITE_RGBA)
+    src, dst = emblem.load(), out.load()
+    for y in range(emblem.height):
+        for x in range(emblem.width):
+            r, _, b, _ = src[x, y]
+            if r > b:
+                ink, coverage = YELLOW, (255 - b) / (255 - SOURCE_GOLD_BLUE)
+            else:
+                ink, coverage = BLUE, (255 - r) / (255 - SOURCE_NAVY_RED)
+            # أقل من 6% تشويش ضغط JPEG على خلفية بيضاء
+            coverage = 0.0 if coverage < 0.06 else min(1.0, coverage)
+            dst[x, y] = tuple(round(255 + (ink[i] - 255) * coverage) for i in range(3)) + (255,)
+    return out
+
+
 def compose_square(
     emblem: Image.Image,
     size: int,
@@ -52,7 +73,7 @@ def compose_square(
             (inset, inset, high - 1 - inset, high - 1 - inset),
             radius=radius,
             fill=WHITE_RGBA,
-            outline=NAVY,
+            outline=BLUE,
             width=border_w,
         )
     else:
@@ -81,7 +102,7 @@ def main() -> None:
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     with Image.open(SOURCE_LOGO) as raw:
-        emblem = extract_emblem(raw.convert("RGB"))
+        emblem = recolor(extract_emblem(raw.convert("RGB")))
 
     icon_512 = compose_square(emblem, 512, scale=0.72, rounded_alpha=False)
     icon_512.save(OUT_DIR / "icon-512.png", format="PNG", optimize=True)

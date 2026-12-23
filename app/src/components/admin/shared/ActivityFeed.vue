@@ -60,9 +60,9 @@ function actionLabel(action: string): string {
 .feed-list { list-style: none; }
 .feed-item { display: flex; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--border-color); }
 .feed-item:last-child { border-bottom: none; }
-.feed-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--gradient-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.875rem; flex-shrink: 0; }
+.feed-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--gradient-brand); color: var(--color-on-action); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: var(--text-body-sm); flex-shrink: 0; }
 .feed-content { flex: 1; min-width: 0; }
-.feed-text { font-size: 0.875rem; color: var(--text-primary); line-height: 1.5; }
-.feed-target { color: var(--color-navy); font-weight: 600; }
-.feed-time { font-size: 0.75rem; color: var(--text-muted); }
+.feed-text { font-size: var(--text-body-sm); color: var(--text-primary); line-height: 1.5; }
+.feed-target { color: var(--text-link); font-weight: 600; }
+.feed-time { font-size: var(--text-caption); color: var(--text-muted); }
 </style>
