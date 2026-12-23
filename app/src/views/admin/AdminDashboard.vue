@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import StatCard from '@/components/admin/shared/StatCard.vue';
 import ActivityFeed from '@/components/admin/shared/ActivityFeed.vue';
@@ -10,14 +10,14 @@ import { useAdminContentStore } from '@/stores/admin/adminContent';
 import { useAdminQuizzesStore } from '@/stores/admin/adminQuizzes';
 import { useAdminAuditStore } from '@/stores/admin/adminAudit';
 import { useAdminSessionsStore } from '@/stores/admin/adminSessions';
-import AppIcon from '@/components/common/AppIcon.vue';
-import { seededSeries } from '@/lib/chartSeed';
-import RoleBadge from '@/components/admin/users/RoleBadge.vue';
+import { getApiBase } from '@/services/http/client';
 import {
-  adminDashboardQuickActions as quickActions,
-  adminDashboardDemoRevenueStat,
-  adminDashboardChartTitles
-} from '@/fixtures/demo/adminDashboard.seed';
+  fetchAdminAnalyticsOverview,
+  type AdminAnalyticsOverview
+} from '@/services/adminSystemService';
+import AppIcon from '@/components/common/AppIcon.vue';
+import RoleBadge from '@/components/admin/users/RoleBadge.vue';
+import type { UserRole } from '@/types/auth';
 
 const router = useRouter();
 const { user } = useAuth();
@@ -27,87 +27,104 @@ const quizzesStore = useAdminQuizzesStore();
 const auditStore = useAdminAuditStore();
 const sessionsStore = useAdminSessionsStore();
 
+const hasRemoteApi = computed(() => Boolean(getApiBase()));
 const dashLoading = ref(true);
+const overview = ref<AdminAnalyticsOverview | null>(null);
 
-let dashLoadTimer: number | undefined;
-onMounted(() => {
-  dashLoadTimer = window.setTimeout(() => {
+const quickActions = [
+  { label: 'بنك الأسئلة', icon: 'Database', color: '#1E3A5F', to: '/admin/question-bank' },
+  { label: 'الصفوف المفعّلة', icon: 'Layers', color: '#F4A825', to: '/admin/settings?tab=grades' },
+  { label: 'الاشتراكات والأكواد', icon: 'CreditCard', color: '#E17055', to: '/admin/subscriptions' },
+  { label: 'إدارة المستخدمين', icon: 'Users', color: '#2EC4B6', to: '/admin/users' },
+  { label: 'الإحصائيات التفصيلية', icon: 'BarChart3', color: '#27AE60', to: '/admin/analytics' },
+  { label: 'الأمان والجلسات', icon: 'ShieldCheck', color: '#6C5CE7', to: '/admin/security' }
+];
+
+onMounted(async () => {
+  try {
+    if (hasRemoteApi.value) {
+      overview.value = await fetchAdminAnalyticsOverview(30);
+    }
+  } finally {
     dashLoading.value = false;
-  }, 380);
-});
-
-onUnmounted(() => {
-  if (dashLoadTimer !== undefined) window.clearTimeout(dashLoadTimer);
-});
-
-const statsPrimary = computed(() => [
-  {
-    title: 'إجمالي المستخدمين',
-    value: usersStore.totalUsers,
-    icon: 'Users',
-    color: '#1E3A5F',
-    delta: `${usersStore.activeUsers} نشط`,
-    trend: 'up' as const
-  },
-  {
-    title: 'المواد الدراسية',
-    value: contentStore.subjects.length,
-    icon: 'BookOpen',
-    color: '#F4A825',
-    delta: 'كل المراحل',
-    trend: 'neutral' as const
-  },
-  {
-    title: 'الكورسات',
-    value: contentStore.courses.length,
-    icon: 'GraduationCap',
-    color: '#2EC4B6',
-    delta: `${contentStore.publishedCourses.length} منشور`,
-    trend: 'up' as const
-  },
-  {
-    title: 'الاختبارات',
-    value: quizzesStore.totalQuizzes,
-    icon: 'ClipboardList',
-    color: '#27AE60',
-    delta: `${quizzesStore.publishedQuizzes.length} نشط`,
-    trend: 'neutral' as const
   }
-]);
-
-const avgPassingScore = computed(() => {
-  const qs = quizzesStore.quizzes;
-  if (!qs.length) return 0;
-  return Math.round(qs.reduce((a, q) => a + q.passingScore, 0) / qs.length);
 });
 
-const statsSecondary = computed(() => [
-  {
-    title: 'الدروس',
-    value: contentStore.lessons.length,
-    icon: 'PlayCircle',
-    color: '#6C5CE7',
-    delta: 'في الكتالوج',
-    trend: 'neutral' as const
-  },
-  { ...adminDashboardDemoRevenueStat },
-  {
-    title: 'متوسط درجة الاجتياز',
-    value: avgPassingScore.value ? `${avgPassingScore.value}%` : '—',
-    icon: 'Percent',
-    color: '#E17055',
-    delta: 'من إعدادات الاختبارات',
-    trend: 'neutral' as const
-  },
-  {
-    title: 'جلسات نشطة (تجريبي)',
-    value: sessionsStore.activeCount,
-    icon: 'MonitorSmartphone',
-    color: '#0984E3',
-    delta: 'من لوحة الأمان',
-    trend: 'neutral' as const
-  }
-]);
+const statsPrimary = computed(() => {
+  const t = overview.value?.totals;
+  return [
+    {
+      title: 'إجمالي المستخدمين',
+      value: t ? t.users : usersStore.totalUsers,
+      icon: 'Users',
+      color: '#1E3A5F',
+      delta: t ? `${t.activeUsers} نشط` : `${usersStore.activeUsers} نشط`,
+      trend: 'up' as const
+    },
+    {
+      title: 'أسئلة بنك الأسئلة',
+      value: t ? t.questionsPublished : 0,
+      icon: 'Database',
+      color: '#F4A825',
+      delta: t ? `${t.questionsTotal} إجمالي (${t.questionsDraft} مسودة)` : 'يتطلب اتصال الخادم',
+      trend: 'up' as const
+    },
+    {
+      title: 'المحاولات المكتملة',
+      value: t ? t.attemptsCompleted : 0,
+      icon: 'ListChecks',
+      color: '#2EC4B6',
+      delta: t ? `من أصل ${t.attemptsTotal} محاولة` : 'يتطلب اتصال الخادم',
+      trend: 'up' as const
+    },
+    {
+      title: 'متوسط الدرجات',
+      value: t && t.attemptsCompleted > 0 ? `${t.avgScorePct}%` : '—',
+      icon: 'Percent',
+      color: '#27AE60',
+      delta: t && t.attemptsCompleted > 0 ? `نسبة النجاح ${t.passRatePct}%` : 'لا توجد محاولات مكتملة',
+      trend: 'neutral' as const
+    }
+  ];
+});
+
+const statsSecondary = computed(() => {
+  const t = overview.value?.totals;
+  return [
+    {
+      title: 'المواد الدراسية',
+      value: t ? t.subjects : contentStore.subjects.length,
+      icon: 'BookOpen',
+      color: '#6C5CE7',
+      delta: t ? `${t.publishedCourses} كورس منشور` : 'في الكتالوج',
+      trend: 'neutral' as const
+    },
+    {
+      title: 'الدروس',
+      value: t ? t.lessons : contentStore.lessons.length,
+      icon: 'PlayCircle',
+      color: '#E17055',
+      delta: 'في الكتالوج',
+      trend: 'neutral' as const
+    },
+    {
+      title: 'الاختبارات الرسمية',
+      value: t ? t.publishedQuizzes : quizzesStore.publishedQuizzes.length,
+      icon: 'ClipboardList',
+      color: '#F4A825',
+      delta: t ? `من أصل ${t.quizzes}` : `${quizzesStore.totalQuizzes} إجمالي`,
+      trend: 'neutral' as const
+    },
+    {
+      title: 'الجلسات النشطة',
+      value: t ? t.activeSessions : sessionsStore.activeCount,
+      icon: 'MonitorSmartphone',
+      color: '#0984E3',
+      delta: t ? 'جلسات حيّة من الخادم' : 'من الذاكرة المحلية',
+      trend: 'neutral' as const
+    }
+  ];
+});
 
 const today = new Date().toLocaleDateString('ar-EG', {
   weekday: 'long',
@@ -116,25 +133,37 @@ const today = new Date().toLocaleDateString('ar-EG', {
   day: 'numeric'
 });
 
-const recentUsers = computed(() =>
-  [...usersStore.users].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 5)
-);
+const recentUsers = computed(() => {
+  if (overview.value) return overview.value.recentUsers;
+  return [...usersStore.users]
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    .slice(0, 5);
+});
 
 const recentQuizzes = computed(() =>
   [...quizzesStore.quizzes].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 5)
 );
 
 const signupSeries = computed(() =>
-  seededSeries(30, usersStore.totalUsers + 11, 14, 2)
+  overview.value ? overview.value.dailySeries.map((d) => d.signups) : []
 );
 
-const lessonCompletionSeries = computed(() =>
-  seededSeries(30, contentStore.lessons.length + 3, 120, 15)
+const attemptsSeries = computed(() =>
+  overview.value ? overview.value.dailySeries.map((d) => d.attempts) : []
 );
 
-const failedLogins = computed(() =>
-  auditStore.logs.filter(l => l.action === 'auth.login.failed').slice(0, 5)
-);
+const failedLogins = computed(() => {
+  if (overview.value) return overview.value.recentFailedLogins;
+  return auditStore.logs
+    .filter((l) => l.action === 'auth.login.failed')
+    .slice(0, 5)
+    .map((l) => ({
+      id: l.id,
+      email: (l.meta?.email as string) || '—',
+      ip: l.ip ?? null,
+      createdAt: l.createdAt
+    }));
+});
 </script>
 
 <template>
@@ -150,8 +179,8 @@ const failedLogins = computed(() =>
       </span>
     </div>
 
-    <p class="dash-note font-ar">
-      الأرقام والرسوم البيانية هنا تعكس البيانات المحفوظة في المتصفح (ومحتوى أولي مستورد). ما يُعرض كـ «تجريبي» أو «محاكاة» ليس من خادم حقيقي بعد.
+    <p v-if="!hasRemoteApi" class="dash-note font-ar">
+      وضع عدم الاتصال: يتم عرض البيانات المحفوظة محلياً في المتصفح. اربط `VITE_API_BASE_URL` لعرض إحصائيات قاعدة البيانات الحيّة.
     </p>
 
     <div class="stats-grid">
@@ -199,18 +228,18 @@ const failedLogins = computed(() =>
 
     <div class="charts-row">
       <KpiChart
-        :title="adminDashboardChartTitles.signupsLine"
+        title="تسجيلات المستخدمين (آخر 30 يوماً)"
         type="line"
         :values="signupSeries"
         color="var(--color-navy)"
-        unit-label="مستخدمون جدد يومياً"
+        unit-label="مستخدمون جدد"
       />
       <KpiChart
-        :title="adminDashboardChartTitles.lessonsBar"
+        title="محاولات الاختبار والتدريب (آخر 30 يوماً)"
         type="bar"
-        :values="lessonCompletionSeries"
+        :values="attemptsSeries"
         color="var(--color-gold)"
-        unit-label="عمليات إكمال"
+        unit-label="محاولة"
       />
     </div>
 
@@ -227,9 +256,10 @@ const failedLogins = computed(() =>
               <p class="u-name font-ar">{{ u.name }}</p>
               <p class="u-email font-en">{{ u.email }}</p>
             </div>
-            <RoleBadge :role="u.role" />
+            <RoleBadge :role="u.role as UserRole" />
             <span class="u-grade font-ar">{{ u.grade || '—' }}</span>
           </li>
+          <li v-if="!recentUsers.length" class="font-ar empty-row">لا توجد بيانات مستخدمين بعد.</li>
         </ul>
       </div>
 
@@ -273,7 +303,8 @@ const failedLogins = computed(() =>
         <li v-for="log in failedLogins" :key="log.id" class="fail-row font-ar">
           <span class="fail-dot"></span>
           محاولة دخول فاشلة
-          <span class="font-en fail-email">{{ (log.meta?.email as string) || '—' }}</span>
+          <span class="font-en fail-email">{{ log.email }}</span>
+          <span v-if="log.ip" class="font-en fail-time">{{ log.ip }}</span>
           <span class="fail-time">{{ new Date(log.createdAt).toLocaleString('ar-EG') }}</span>
         </li>
       </ul>

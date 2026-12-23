@@ -68,11 +68,16 @@ export async function loginRemote(payload: LoginPayload): Promise<LoginOutcome> 
 export async function verifyTwoFactorRemote(twoFactorTicket: string, code: string): Promise<RemoteAuthSession> {
   const base = getApiBase();
   if (!base) throw new Error('VITE_API_BASE_URL غير معرّف');
+  const trimmed = code.trim();
+  const compact = trimmed.replace(/\s+/g, '');
+  const payload = /^\d{6}$/.test(compact)
+    ? { twoFactorTicket, code: compact }
+    : { twoFactorTicket, recoveryCode: trimmed };
   const res = await fetch(`${base}/api/v1/auth/2fa/verify`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     credentials: 'include',
-    body: JSON.stringify({ twoFactorTicket, code })
+    body: JSON.stringify(payload)
   });
   const raw = await res.text();
   const data = parseJson(raw);
@@ -83,6 +88,67 @@ export async function verifyTwoFactorRemote(twoFactorTicket: string, code: strin
   const accessToken = data.accessToken as string | undefined;
   if (!user || !accessToken) throw new Error('استجابة غير متوقعة');
   return { user, token: accessToken };
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  recoveryCodesRemaining: number;
+}
+
+export interface TwoFactorSetupPayload {
+  otpauthUrl: string;
+  qrDataUrl: string;
+  secret: string;
+}
+
+export async function fetchTwoFactorStatus(): Promise<TwoFactorStatus> {
+  const res = await apiFetch('/api/v1/auth/2fa/status');
+  const data = (await res.json().catch(() => ({}))) as Partial<TwoFactorStatus> & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? 'تعذّر جلب حالة التحقق بخطوتين');
+  return {
+    enabled: Boolean(data.enabled),
+    recoveryCodesRemaining: Number(data.recoveryCodesRemaining ?? 0)
+  };
+}
+
+export async function setupTwoFactor(): Promise<TwoFactorSetupPayload> {
+  const res = await apiFetch('/api/v1/auth/2fa/setup', {
+    method: 'POST',
+    body: JSON.stringify({})
+  });
+  const data = (await res.json().catch(() => ({}))) as Partial<TwoFactorSetupPayload> & { error?: string };
+  if (!res.ok || !data.qrDataUrl || !data.secret || !data.otpauthUrl) {
+    throw new Error(data.error ?? 'تعذّر بدء إعداد التحقق بخطوتين');
+  }
+  return {
+    otpauthUrl: data.otpauthUrl,
+    qrDataUrl: data.qrDataUrl,
+    secret: data.secret
+  };
+}
+
+export async function enableTwoFactor(code: string): Promise<{ ok: boolean; recoveryCodes: string[] }> {
+  const res = await apiFetch('/api/v1/auth/2fa/enable', {
+    method: 'POST',
+    body: JSON.stringify({ code: code.replace(/\s+/g, '') })
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    recoveryCodes?: string[];
+    error?: string;
+  };
+  if (!res.ok) throw new Error(data.error ?? 'رمز التحقق غير صحيح');
+  return { ok: Boolean(data.ok), recoveryCodes: data.recoveryCodes ?? [] };
+}
+
+export async function disableTwoFactor(password: string): Promise<{ ok: boolean }> {
+  const res = await apiFetch('/api/v1/auth/2fa/disable', {
+    method: 'POST',
+    body: JSON.stringify({ password })
+  });
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+  if (!res.ok) throw new Error(data.error ?? 'كلمة المرور غير صحيحة');
+  return { ok: Boolean(data.ok) };
 }
 
 export async function registerRemote(payload: RegisterPayload): Promise<RemoteAuthSession> {

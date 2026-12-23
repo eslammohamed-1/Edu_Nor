@@ -4,7 +4,6 @@ import type { SubjectInfo, LessonInfo } from '@/types/course';
 import { audit } from '@/lib/audit';
 import { isApiMode } from '@/lib/dataMode';
 import { fetchAdminSnapshot, saveAdminSnapshot } from '@/services/adminSystemService';
-import curriculumData from '@/fixtures/demo-catalog/generated/curriculum.json';
 
 const STORAGE_KEY = 'edunor.admin.content';
 
@@ -24,7 +23,27 @@ interface ContentStore {
 
 const EMPTY_CONTENT: ContentStore = { subjects: [], lessons: [] };
 
-function seedFromFixtures(): ContentStore {
+function readStorage(): ContentStore {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as ContentStore;
+  } catch {
+    /* ignore */
+  }
+  return { subjects: [], lessons: [] };
+}
+
+async function seedFromFallbackCatalog(): Promise<ContentStore> {
+  const mod = await import('@/fixtures/demo-catalog/generated/curriculum.json');
+  const curriculumData = mod.default as {
+    stages: Array<{
+      grades: Array<{
+        terms: Array<{
+          subjects: Array<SubjectInfo & { lessons: LessonInfo[] }>;
+        }>;
+      }>;
+    }>;
+  };
   const subjects: AdminSubject[] = [];
   const lessons: AdminLesson[] = [];
 
@@ -48,15 +67,6 @@ function seedFromFixtures(): ContentStore {
   return { subjects, lessons };
 }
 
-function readStorage(): ContentStore {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as ContentStore;
-  } catch {}
-
-  return seedFromFixtures();
-}
-
 function writeStorage(data: ContentStore) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
@@ -74,8 +84,10 @@ export const useAdminContentStore = defineStore('adminContent', () => {
 
   async function fetchContent() {
     if (!isApiMode()) {
-      data.value = readStorage();
       error.value = null;
+      const stored = readStorage();
+      data.value =
+        stored.subjects.length || stored.lessons.length ? stored : await seedFromFallbackCatalog();
       return;
     }
     loading.value = true;
@@ -85,6 +97,9 @@ export const useAdminContentStore = defineStore('adminContent', () => {
       if (remote !== null) {
         data.value = remote;
         return;
+      }
+      if (!data.value.subjects.length && !data.value.lessons.length) {
+        data.value = await seedFromFallbackCatalog();
       }
       const saved = await saveAdminSnapshot('content', data.value);
       if (!saved) {

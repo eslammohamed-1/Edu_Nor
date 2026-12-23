@@ -1,13 +1,48 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import AppButton from '@/components/common/AppButton.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import AppCard from '@/components/common/AppCard.vue';
 import AppBadge from '@/components/common/AppBadge.vue';
+import { useAuth } from '@/composables/useAuth';
+import { useCurriculumStore } from '@/stores/curriculum';
 import {
   landingFeatures as features,
-  landingStages as stages,
+  landingStages as rawStages,
   landingMarketingStats as stats
 } from '@/fixtures/demo/landingPage.seed';
+
+const { isAuthenticated } = useAuth();
+const curriculumStore = useCurriculumStore();
+
+const primaryCtaTo = computed(() => (isAuthenticated.value ? '/practice' : '/register'));
+const primaryCtaLabel = computed(() =>
+  isAuthenticated.value ? 'كوّن اختباراً الآن' : 'ابدأ التدريب مجاناً'
+);
+
+const STAGE_SLUG_BY_NAME: Record<string, string> = {
+  الابتدائي: 'primary',
+  الإعدادي: 'prep',
+  الثانوي: 'secondary'
+};
+
+const stages = computed(() => {
+  const active = curriculumStore.activeGradesConfig?.activeGrades ?? [];
+  return rawStages.map((s) => {
+    const slug = STAGE_SLUG_BY_NAME[s.name] ?? '';
+    const isRestricted = active.length > 0;
+    const isActive = !isRestricted || active.some((e) => e.stage === slug);
+    const activeGradesText = isRestricted && isActive
+      ? active.filter((e) => e.stage === slug).map((e) => e.grade).join(' • ')
+      : s.count;
+    return {
+      ...s,
+      isRestricted,
+      isActive,
+      subtitle: activeGradesText
+    };
+  });
+});
 </script>
 
 <template>
@@ -16,20 +51,20 @@ import {
     <header class="hero-section">
       <div class="container hero-container">
         <div class="hero-content animate-slide-up">
-          <AppBadge variant="teal" class="mb-sm">المنصة التعليمية الأولى في مصر 🇪🇬</AppBadge>
+          <AppBadge variant="teal" class="mb-sm">بنك الأسئلة الذكي — افهم مش تحفظ 💡</AppBadge>
           <h1 class="text-navy mb-md">
-            رحلة تعلم <span class="text-gold">ذكية</span><br />
-            لمستقبل أكثر <span class="text-teal">إشراقاً</span>
+            تدرّب <span class="text-gold">بذكاء</span><br />
+            واكتشف نقاط <span class="text-teal">قوّتك</span>
           </h1>
           <p class="text-body-lg text-secondary mb-xl max-w-sm">
-            إديو نور تساعد الطلاب في المراحل الابتدائية والإعدادية والثانوية على فهم المناهج بعمق بدلاً من الحفظ.
+            بنك أسئلة تفاعلي بـ 13 نوع سؤال، وضع تدريب بشرح فوري، امتحانات بوقت حقيقي، وتقارير توضّح نقاط الضعف لتعالجها قبل الامتحان.
           </p>
           <div class="flex gap-md hero-ctas">
-            <RouterLink to="/register" class="link-like-btn">
-              <AppButton size="lg">ابدأ رحلتك الآن</AppButton>
+            <RouterLink :to="primaryCtaTo" class="link-like-btn">
+              <AppButton size="lg">{{ primaryCtaLabel }}</AppButton>
             </RouterLink>
             <RouterLink to="/subjects" class="link-like-btn">
-              <AppButton variant="secondary" size="lg">اكتشف المواد</AppButton>
+              <AppButton variant="secondary" size="lg">تصفح بنك الأسئلة</AppButton>
             </RouterLink>
           </div>
         </div>
@@ -37,11 +72,11 @@ import {
           <img src="/images/hero_illustration.png" alt="EduNor Student" />
           <div class="floating-card c1 shadow-lg">
             <AppIcon name="TrendingUp" color="var(--color-success)" />
-            <span>+85% تقدم سريع</span>
+            <span>تقارير نقاط ضعف</span>
           </div>
           <div class="floating-card c2 shadow-lg">
-            <AppIcon name="Award" color="var(--color-gold)" />
-            <span>متفوق الأسبوع</span>
+            <AppIcon name="Zap" color="var(--color-gold)" />
+            <span>13 نوع سؤال تفاعلي</span>
           </div>
         </div>
       </div>
@@ -72,7 +107,7 @@ import {
       <div class="container text-center">
         <h2 class="text-navy mb-sm">لماذا تختار إديو نور؟</h2>
         <p class="text-secondary mb-2xl max-w-sm mx-auto">
-          نحن نقدم تجربة تعليمية فريدة تجمع بين المتعة والفاعلية العلمية.
+          نحن نقدم تجربة تدريب واختبار ذكية تركّز على الفهم الحقيقي ومعالجة الأخطاء.
         </p>
         <div class="features-grid">
           <AppCard v-for="f in features" :key="f.title" hoverable class="feature-card">
@@ -90,17 +125,26 @@ import {
     <section class="stages-section">
       <div class="container text-center">
         <h2 class="text-navy mb-sm">المراحل الدراسية</h2>
-        <p class="text-secondary mb-2xl max-w-sm mx-auto">جميع المناهج مغطاة من الصف الأول الابتدائي حتى الثالث الثانوي.</p>
+        <p class="text-secondary mb-2xl max-w-sm mx-auto">نبدأ بتغطية مركّزة لبنك الأسئلة ونتوسع تدريجياً في باقي الصفوف.</p>
         <div class="stages-grid">
-          <div v-for="s in stages" :key="s.name" class="stage-item transition-all" :style="{ '--stage-color': s.color }">
+          <div
+            v-for="s in stages"
+            :key="s.name"
+            class="stage-item transition-all"
+            :class="{ 'stage-item--muted': !s.isActive }"
+            :style="{ '--stage-color': s.color }"
+          >
+            <AppBadge v-if="s.isRestricted && s.isActive" variant="teal" class="mb-sm">متاح الآن</AppBadge>
+            <AppBadge v-else-if="!s.isActive" variant="primary" class="mb-sm">قريباً</AppBadge>
             <div class="stage-icon">
               <AppIcon :name="s.icon" :size="48" color="var(--stage-color)" />
             </div>
             <h3 class="text-navy">{{ s.name }}</h3>
-            <p class="text-muted">{{ s.count }}</p>
-            <RouterLink to="/subjects" class="link-like-btn">
-              <AppButton variant="ghost" size="sm" class="mt-md">عرض المواد</AppButton>
+            <p class="text-muted">{{ s.subtitle }}</p>
+            <RouterLink v-if="s.isActive" to="/subjects" class="link-like-btn">
+              <AppButton variant="ghost" size="sm" class="mt-md">استعرض الأسئلة</AppButton>
             </RouterLink>
+            <span v-else class="stage-soon-text font-ar">يُفعَّل قريباً</span>
           </div>
         </div>
       </div>
@@ -111,10 +155,10 @@ import {
       <div class="container">
         <div class="cta-card shadow-xl">
           <div class="cta-content">
-            <h2 class="text-white mb-md">هل أنت مستعد للتفوق؟</h2>
-            <p class="text-gray-300 mb-lg">انضم إلى آلاف الطلاب الذين غيروا طريقة تعلمهم مع إديو نور.</p>
-            <RouterLink to="/register" class="link-like-btn">
-              <AppButton size="lg" class="cta-btn">سجل الآن مجاناً</AppButton>
+            <h2 class="text-white mb-md">جاهز لاختبار مستواك الحقيقي؟</h2>
+            <p class="text-gray-300 mb-lg">ابدأ جلسة تدريب مخصصة الآن واكتشف أخطاءك وتدرّب عليها فوراً.</p>
+            <RouterLink :to="primaryCtaTo" class="link-like-btn">
+              <AppButton size="lg" class="cta-btn">{{ primaryCtaLabel }}</AppButton>
             </RouterLink>
           </div>
           <div class="cta-decoration">
@@ -141,7 +185,7 @@ import {
 /* Hero Section */
 .hero-section {
   padding-top: var(--space-3xl);
-  background: linear-gradient(180deg, #FFFFFF 0%, var(--bg-section) 100%);
+  background: linear-gradient(180deg, var(--bg-page) 0%, var(--bg-section) 100%);
   position: relative;
   overflow: hidden;
 }
@@ -286,6 +330,17 @@ import {
 
 .stage-icon {
   margin-bottom: var(--space-md);
+}
+
+.stage-item--muted {
+  opacity: 0.72;
+}
+
+.stage-soon-text {
+  display: inline-block;
+  margin-top: var(--space-md);
+  font-size: var(--text-body-sm);
+  color: var(--text-muted);
 }
 
 /* CTA Section */

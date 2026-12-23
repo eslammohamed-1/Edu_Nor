@@ -11,8 +11,9 @@ vi.mock('@/services/http/client', () => ({
 }));
 
 describe('curriculumStore', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     setActivePinia(createPinia());
+    await useCurriculumStore().hydrateFromApi();
   });
 
   it('computes correct indexes for O(1) lookups', () => {

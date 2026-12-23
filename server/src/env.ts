@@ -1,5 +1,19 @@
 import { z } from 'zod';
 
+function envBool(defaultValue: boolean) {
+  return z.preprocess((val) => {
+    if (val === undefined || val === null) return defaultValue;
+    if (typeof val === 'boolean') return val;
+    if (typeof val === 'string') {
+      const normalized = val.trim().toLowerCase();
+      if (normalized === '') return defaultValue;
+      if (['false', '0', 'no'].includes(normalized)) return false;
+      if (['true', '1', 'yes'].includes(normalized)) return true;
+    }
+    return val;
+  }, z.boolean());
+}
+
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 chars'),
@@ -11,13 +25,15 @@ const envSchema = z.object({
   SUPER_ADMIN_EMAIL: z.string().email(),
   SUPER_ADMIN_PASSWORD: z.string().min(8),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
-  COOKIE_SECURE: z.coerce.boolean().default(false),
+  COOKIE_SECURE: envBool(false),
+  /** مجلد ملفات الواجهة المبنية (app/dist) عند الاستضافة الموحدة على Cloud Run */
+  SERVE_STATIC_DIR: z.string().optional(),
   /** مجلد ملفات CSV في المستودع؛ افتراضيًا ../data/csv من مجلد تشغيل السيرفر */
   CSV_DATA_DIR: z.string().optional(),
   /** جذر بنك الأسئلة: `<repo>/data/question-bank` إن وُجد؛ أو مسار نسبي لمستودع المشروع */
   QUESTION_BANK_ROOT: z.string().optional(),
   /** في الإنتاج اضبطها false — غالبًا true للتطوير المحلي عبر .env */
-  ENABLE_API_DOCS: z.coerce.boolean().default(false),
+  ENABLE_API_DOCS: envBool(false),
   /** رابط الواجهة العام لروابط استعادة كلمة المرور */
   APP_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
   /** مفتاح Resend لإرسال البريد (اختياري) */
@@ -25,7 +41,7 @@ const envSchema = z.object({
   /** الإيميل الذي سيُرسل منه البريد (مثل noreply@edunor.com) */
   RESEND_FROM_EMAIL: z.string().default('onboarding@resend.dev'),
   /** تعطيل فحص haveibeenpwned (مفيد محلياً بدون شبكة) */
-  SKIP_BREACH_CHECK: z.coerce.boolean().default(false),
+  SKIP_BREACH_CHECK: envBool(false),
   /** CSP: يسمح بالاتصال بهذه الأصول بالإضافة لـ self (مفصول بفواصل) */
   CSP_EXTRA_CONNECT_SRC: z.string().optional(),
   /** S3-compatible (MinIO محليًا) — كلها اختيارية حتى تفعيل الرفع */
@@ -34,7 +50,17 @@ const envSchema = z.object({
   S3_ACCESS_KEY: z.string().optional(),
   S3_SECRET_KEY: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
-  S3_USE_PATH_STYLE: z.coerce.boolean().default(true)
+  S3_USE_PATH_STYLE: envBool(true),
+  /** حد الأسئلة اليومي المجاني (يمكن تعديله لاحقاً من لوحة الأدمن) */
+  PAYWALL_FREE_DAILY_QUESTIONS: z.coerce.number().int().min(0).default(15),
+  /** إعدادات Paymob Accept (اختيارية حتى التفعيل الفعلي) */
+  PAYMOB_API_KEY: z.string().optional(),
+  PAYMOB_INTEGRATION_ID: z.string().optional(),
+  PAYMOB_IFRAME_ID: z.string().optional(),
+  PAYMOB_HMAC_SECRET: z.string().optional(),
+  /** بيانات محفظة Vodafone Cash الافتراضية للتحويل اليدوي */
+  VODAFONE_CASH_WALLET: z.string().optional(),
+  VODAFONE_CASH_INSTRUCTIONS: z.string().optional()
 });
 
 export type Env = z.infer<typeof envSchema>;

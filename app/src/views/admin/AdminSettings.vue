@@ -1,12 +1,151 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAdminSettingsStore } from '@/stores/admin/adminSettings';
+import { useCurriculumStore } from '@/stores/curriculum';
+import { useToast } from '@/composables/useToast';
+import { getApiBase } from '@/services/http/client';
+import {
+  fetchAdminActiveGrades,
+  saveAdminActiveGrades,
+  type AdminAvailableGradeItem
+} from '@/services/adminSystemService';
+import { GRADES_BY_STAGE, STAGE_OPTIONS } from '@/config/educationTracks';
 import { downloadBackup, importAll } from '@/lib/backup';
 import AppIcon from '@/components/common/AppIcon.vue';
+import AppBadge from '@/components/common/AppBadge.vue';
+import type { ActiveGradeEntry, Stage } from '@/types/course';
 
+type TabKey = 'general' | 'grades' | 'branding' | 'seo' | 'integrations' | 'features';
+
+const route = useRoute();
 const store = useAdminSettingsStore();
-const activeTab = ref<'general' | 'branding' | 'seo' | 'integrations' | 'features'>('general');
+const curriculumStore = useCurriculumStore();
+const toast = useToast();
+
+const activeTab = ref<TabKey>(route.query.tab === 'grades' ? 'grades' : 'general');
 const saved = ref(false);
+const hasRemoteApi = computed(() => Boolean(getApiBase()));
+
+// Active Grades state
+const gradesLoading = ref(false);
+const gradesSaving = ref(false);
+const questionBankOnlyMode = ref(true);
+const activeEntries = ref<ActiveGradeEntry[]>([]);
+const availableGradesMap = ref<Map<string, AdminAvailableGradeItem>>(new Map());
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'grades') activeTab.value = 'grades';
+  }
+);
+
+function gradeKey(stage: Stage, grade: string) {
+  return `${stage}::${grade}`;
+}
+
+function getGradeEntry(stage: Stage, grade: string): ActiveGradeEntry | undefined {
+  return activeEntries.value.find((e) => e.stage === stage && e.grade === grade);
+}
+
+function isGradeSelected(stage: Stage, grade: string): boolean {
+  return Boolean(getGradeEntry(stage, grade));
+}
+
+function toggleGrade(stage: Stage, grade: string) {
+  const idx = activeEntries.value.findIndex((e) => e.stage === stage && e.grade === grade);
+  if (idx >= 0) {
+    activeEntries.value.splice(idx, 1);
+  } else {
+    activeEntries.value.push({ stage, grade });
+  }
+}
+
+function subjectsForGrade(stage: Stage, grade: string) {
+  const st = curriculumStore.stages.find((s) => s.slug === stage);
+  const gr = st?.grades.find((g) => g.name === grade);
+  if (!gr) return [];
+  const seen = new Set<string>();
+  const out: Array<{ id: string; name: string }> = [];
+  for (const t of gr.terms) {
+    for (const s of t.subjects) {
+      if (!seen.has(s.id)) {
+        seen.add(s.id);
+        out.push({ id: s.id, name: s.name });
+      }
+    }
+  }
+  return out;
+}
+
+function isSubjectChecked(stage: Stage, grade: string, subjectId: string): boolean {
+  const entry = getGradeEntry(stage, grade);
+  if (!entry?.subjectIds || entry.subjectIds.length === 0) return false;
+  return entry.subjectIds.includes(subjectId);
+}
+
+function toggleGradeSubject(stage: Stage, grade: string, subjectId: string) {
+  const entry = getGradeEntry(stage, grade);
+  if (!entry) return;
+  const current = entry.subjectIds ? [...entry.subjectIds] : [];
+  const idx = current.indexOf(subjectId);
+  if (idx >= 0) current.splice(idx, 1);
+  else current.push(subjectId);
+  entry.subjectIds = current.length > 0 ? current : undefined;
+}
+
+async function loadActiveGrades() {
+  if (!hasRemoteApi.value) return;
+  gradesLoading.value = true;
+  try {
+    const [res] = await Promise.all([
+      fetchAdminActiveGrades(),
+      curriculumStore.stages.length ? Promise.resolve() : curriculumStore.hydrateFromApi()
+    ]);
+    if (res) {
+      questionBankOnlyMode.value = res.config.questionBankOnlyMode ?? true;
+      activeEntries.value = res.config.activeGrades.map((e) => ({
+        stage: e.stage,
+        grade: e.grade,
+        ...(e.subjectIds && e.subjectIds.length > 0 ? { subjectIds: [...e.subjectIds] } : {})
+      }));
+      const map = new Map<string, AdminAvailableGradeItem>();
+      for (const g of res.availableGrades) {
+        map.set(gradeKey(g.stage, g.grade), g);
+      }
+      availableGradesMap.value = map;
+    }
+  } finally {
+    gradesLoading.value = false;
+  }
+}
+
+async function saveGradesConfig() {
+  if (!hasRemoteApi.value) {
+    toast.error('حفظ إعدادات الصفوف يتطلب الاتصال بالخادم');
+    return;
+  }
+  gradesSaving.value = true;
+  try {
+    const res = await saveAdminActiveGrades({
+      activeGrades: activeEntries.value,
+      questionBankOnlyMode: questionBankOnlyMode.value
+    });
+    if (res.ok) {
+      toast.success('تم حفظ إعدادات الصفوف المفعّلة بنجاح');
+      await curriculumStore.hydrateFromApi();
+    } else {
+      toast.error(res.error ?? 'تعذّر حفظ إعدادات الصفوف');
+    }
+  } finally {
+    gradesSaving.value = false;
+  }
+}
+
+onMounted(() => {
+  void loadActiveGrades();
+});
 
 function save(section: keyof typeof store.settings) {
   store.update(section, store.settings[section] as Parameters<typeof store.update>[1]);
@@ -42,6 +181,7 @@ function handleRestore() {
 
 const tabs = [
   { key: 'general', label: 'عام', icon: 'Settings' },
+  { key: 'grades', label: 'الصفوف المفعّلة', icon: 'Layers' },
   { key: 'branding', label: 'الهوية', icon: 'Palette' },
   { key: 'seo', label: 'SEO', icon: 'Globe' },
   { key: 'integrations', label: 'التكاملات', icon: 'Plug' },
@@ -70,6 +210,102 @@ const tabs = [
         <AppIcon :name="tab.icon" :size="16" />
         {{ tab.label }}
       </button>
+    </div>
+
+    <!-- Active Grades -->
+    <div v-if="activeTab === 'grades'" class="settings-panel">
+      <h3 class="panel-title font-ar">إعدادات الصفوف المفعّلة وبنك الأسئلة</h3>
+      <p class="grades-hint font-ar">
+        عند ترك جميع الصفوف غير محددة تصبح كل الصفوف متاحة. عند تحديد صف أو أكثر، تقتصر المنصة والتسجيل عليها وتظهر باقي الصفوف بعبارة «قريباً».
+      </p>
+
+      <div v-if="!hasRemoteApi" class="grades-offline font-ar">
+        <AppIcon name="AlertTriangle" :size="16" />
+        إدارة الصفوف المفعّلة تتطلب الاتصال بالخادم (`VITE_API_BASE_URL`).
+      </div>
+
+      <template v-else>
+        <div class="toggle-row">
+          <div>
+            <p class="toggle-label font-ar">وضع بنك الأسئلة فقط</p>
+            <p class="toggle-desc font-ar">يخفي مشغّل الفيديو الفارغ في صفحة الدرس ويوجّه الطالب للتدريب مباشرة</p>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" v-model="questionBankOnlyMode" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div v-if="gradesLoading" class="grades-loading font-ar">جاري تحميل بيانات الصفوف...</div>
+
+        <div v-else class="stages-wrap">
+          <div v-for="st in STAGE_OPTIONS" :key="st.id" class="stage-box">
+            <h4 class="stage-box-title font-ar">المرحلة: {{ st.label }}</h4>
+            <div class="grades-grid">
+              <div
+                v-for="gName in GRADES_BY_STAGE[st.id]"
+                :key="gName"
+                class="grade-card"
+                :class="{ 'grade-card--active': isGradeSelected(st.id, gName) }"
+              >
+                <label class="grade-check font-ar">
+                  <input
+                    type="checkbox"
+                    :checked="isGradeSelected(st.id, gName)"
+                    @change="toggleGrade(st.id, gName)"
+                  />
+                  <span class="grade-name">{{ gName }}</span>
+                </label>
+
+                <div class="grade-badges">
+                  <AppBadge variant="info" size="sm">
+                    {{ availableGradesMap.get(gradeKey(st.id, gName))?.questionsCount ?? 0 }} سؤال
+                  </AppBadge>
+                  <AppBadge variant="primary" size="sm">
+                    {{ availableGradesMap.get(gradeKey(st.id, gName))?.coursesCount ?? 0 }} مادة
+                  </AppBadge>
+                </div>
+
+                <div
+                  v-if="isGradeSelected(st.id, gName) && subjectsForGrade(st.id, gName).length > 0"
+                  class="grade-subjects"
+                >
+                  <p class="grade-subjects-label font-ar">تخصيص مواد محددة (اختياري — اتركها فارغة لإتاحة الكل):</p>
+                  <div class="subj-chips">
+                    <label
+                      v-for="subj in subjectsForGrade(st.id, gName)"
+                      :key="subj.id"
+                      class="subj-chip font-ar"
+                      :class="{ 'subj-chip--on': isSubjectChecked(st.id, gName, subj.id) }"
+                    >
+                      <input
+                        type="checkbox"
+                        :checked="isSubjectChecked(st.id, gName, subj.id)"
+                        @change="toggleGradeSubject(st.id, gName, subj.id)"
+                      />
+                      <span>{{ subj.name }}</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button type="button" class="btn btn-ghost font-ar" @click="activeEntries = []">
+            إلغاء التحديد (تفعيل كل الصفوف)
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary font-ar"
+            :disabled="gradesSaving"
+            @click="saveGradesConfig"
+          >
+            {{ gradesSaving ? 'جاري الحفظ...' : 'حفظ الصفوف المفعّلة' }}
+          </button>
+        </div>
+      </template>
     </div>
 
     <!-- General -->
@@ -308,4 +544,21 @@ const tabs = [
 .btn-ghost:hover { background: var(--bg-section); }
 .btn-outline { background: none; border: 1.5px solid var(--border-color); color: var(--text-secondary); }
 .btn-outline:hover { border-color: var(--color-navy); color: var(--color-navy); }
+
+.grades-hint { font-size: 0.875rem; color: var(--text-secondary); line-height: 1.6; }
+.grades-offline { display: flex; align-items: center; gap: 0.5rem; padding: var(--space-md); border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-warning, #f59e0b) 12%, transparent); color: var(--text-primary); font-size: 0.875rem; }
+.grades-loading { padding: var(--space-xl); text-align: center; color: var(--text-muted); }
+.stages-wrap { display: flex; flex-direction: column; gap: var(--space-lg); }
+.stage-box { border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: var(--space-md); background: var(--bg-section); display: flex; flex-direction: column; gap: var(--space-md); }
+.stage-box-title { font-size: 0.9375rem; font-weight: 700; color: var(--color-navy); }
+.grades-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-sm); }
+.grade-card { background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-md); padding: var(--space-sm) var(--space-md); display: flex; flex-direction: column; gap: 0.5rem; transition: border-color var(--duration-fast); }
+.grade-card--active { border-color: var(--color-gold); background: color-mix(in srgb, var(--color-gold) 6%, var(--bg-card)); }
+.grade-check { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 600; color: var(--text-primary); font-size: 0.875rem; }
+.grade-badges { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+.grade-subjects { border-top: 1px dashed var(--border-color); padding-top: 0.5rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.grade-subjects-label { font-size: 0.72rem; color: var(--text-muted); }
+.subj-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.subj-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 2px 8px; border-radius: var(--radius-full); border: 1px solid var(--border-color); font-size: 0.75rem; cursor: pointer; background: var(--bg-section); color: var(--text-secondary); }
+.subj-chip--on { border-color: var(--color-navy); background: color-mix(in srgb, var(--color-navy) 10%, transparent); color: var(--color-navy); font-weight: 600; }
 </style>

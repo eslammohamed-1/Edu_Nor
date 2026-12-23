@@ -24,10 +24,14 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-/** خيارات الجهة اليمنى فريدة لكل صف (نفس النص قد يتكرر في بيانات أخرى — نعرض كل الخيارات). */
+/** خيارات الجهة اليمنى فريدة لكل صف — تستخدم rightOptions القادمة من الخادم قبل التسليم أو pairs[].right كـ fallback. */
 const rightOptionsPerRow = computed(() => {
-  const all = props.question.pairs.map((p) => p.right);
-  return props.question.pairs.map(() => shuffle([...new Set(all)]));
+  const fromServer = props.question.rightOptions?.filter((r): r is string => typeof r === 'string' && r.length > 0);
+  const all = fromServer && fromServer.length > 0
+    ? fromServer
+    : props.question.pairs.map((p) => p.right).filter((r): r is string => typeof r === 'string' && r.length > 0);
+  const unique = [...new Set(all)];
+  return props.question.pairs.map(() => shuffle(unique));
 });
 
 const assignments = ref<Record<string, string>>({});

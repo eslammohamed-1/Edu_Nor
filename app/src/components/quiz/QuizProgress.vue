@@ -12,6 +12,7 @@ interface Props {
   /** عند توفرها تُستخدم لتقييم JSON المركّب/التوصيل بدقة */
   questions?: AnyQuestion[];
   timeLeft?: number;
+  flaggedIds?: Set<string>;
 }
 
 const props = defineProps<Props>();
@@ -26,6 +27,10 @@ const minutes = computed(() => {
   const s = props.timeLeft % 60;
   return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 });
+
+function isFlagged(qid: string): boolean {
+  return Boolean(props.flaggedIds?.has(qid));
+}
 
 function isAnswered(qid: string) {
   const val = props.answers[qid];
@@ -78,12 +83,14 @@ function isAnswered(qid: string) {
         class="dot"
         :class="{
           'dot--current': idx === current,
-          'dot--answered': isAnswered(qid)
+          'dot--answered': isAnswered(qid),
+          'dot--flagged': isFlagged(qid)
         }"
-        :title="`السؤال ${idx + 1}`"
+        :title="isFlagged(qid) ? `السؤال ${idx + 1} (مؤجّل للمراجعة)` : `السؤال ${idx + 1}`"
         @click="$emit('jump', idx)"
       >
         {{ idx + 1 }}
+        <span v-if="isFlagged(qid)" class="flag-pip" aria-hidden="true" />
       </button>
     </div>
   </div>
@@ -143,6 +150,7 @@ function isAnswered(qid: string) {
 }
 
 .dot {
+  position: relative;
   width: 36px;
   height: 36px;
   display: flex;
@@ -167,9 +175,23 @@ function isAnswered(qid: string) {
   color: var(--color-success);
 }
 
+.dot--flagged {
+  border-color: var(--color-gold);
+}
+
 .dot--current {
   background-color: var(--color-navy);
   color: var(--color-white);
   transform: scale(1.05);
+}
+
+.flag-pip {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-gold);
 }
 </style>

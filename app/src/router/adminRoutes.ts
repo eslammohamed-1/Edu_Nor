@@ -37,6 +37,12 @@ export const adminRoute: RouteRecordRaw = {
       meta: { title: 'الدروس — إديو نور', requiresSuperAdmin: true }
     },
     {
+      path: 'question-bank',
+      name: 'admin-question-bank',
+      component: () => import('@/views/admin/AdminQuestionBank.vue'),
+      meta: { title: 'بنك الأسئلة — إديو نور', requiresSuperAdmin: true }
+    },
+    {
       path: 'quizzes',
       name: 'admin-quizzes',
       component: () => import('@/views/admin/AdminQuizzes.vue'),
@@ -47,6 +53,12 @@ export const adminRoute: RouteRecordRaw = {
       name: 'admin-quiz-builder',
       component: () => import('@/views/admin/AdminQuizBuilder.vue'),
       meta: { title: 'محرر الاختبار — إديو نور', requiresSuperAdmin: true }
+    },
+    {
+      path: 'subscriptions',
+      name: 'admin-subscriptions',
+      component: () => import('@/views/admin/AdminSubscriptions.vue'),
+      meta: { title: 'الاشتراكات والأكواد — إديو نور', requiresSuperAdmin: true }
     },
     {
       path: 'analytics',

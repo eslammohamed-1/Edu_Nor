@@ -73,8 +73,8 @@ describe('adminContent store', () => {
 
     it('uses fixtures and localStorage on fetch', async () => {
       const store = useAdminContentStore();
-      expect(store.subjects.length).toBeGreaterThan(0);
       await store.fetchContent();
+      expect(store.subjects.length).toBeGreaterThan(0);
       expect(fetchAdminSnapshot).not.toHaveBeenCalled();
     });
 

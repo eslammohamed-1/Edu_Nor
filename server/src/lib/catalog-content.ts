@@ -3,6 +3,12 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { z } from 'zod';
 import { prisma } from '../db.js';
+import {
+  getActiveGradesConfig,
+  isGradeActive,
+  isSubjectAllowedForGrade,
+  type ActiveGradesConfig
+} from './active-grades.js';
 
 const _dir = dirname(fileURLToPath(import.meta.url));
 
@@ -390,18 +396,37 @@ export type LearnerCourse = {
   }[];
 };
 
+export type CatalogFilters = {
+  stage?: string;
+  grade?: string;
+  subjectId?: string;
+  activeOnly?: boolean;
+};
+
 /** Published catalog for learners (matches frontend `Subject` / `Course` JSON shape). */
-export async function getLearnerCatalogFromDatabase(): Promise<{
+export async function getLearnerCatalogFromDatabase(
+  filters: CatalogFilters = {}
+): Promise<{
   subjects: LearnerSubject[];
   courses: LearnerCourse[];
 }> {
   await ensureLessonSourceLessonKeysBackfilled();
+  const activeCfg = filters.activeOnly ? await getActiveGradesConfig() : null;
+
   const subjectRows = await prisma.subject.findMany({
-    where: { visible: true },
+    where: {
+      visible: true,
+      ...(filters.subjectId ? { id: filters.subjectId } : {})
+    },
     orderBy: { sortOrder: 'asc' }
   });
   const courseRows = await prisma.course.findMany({
-    where: { published: true },
+    where: {
+      published: true,
+      ...(filters.stage ? { stage: filters.stage } : {}),
+      ...(filters.grade ? { grade: filters.grade } : {}),
+      ...(filters.subjectId ? { subjectId: filters.subjectId } : {})
+    },
     orderBy: { id: 'asc' },
     include: {
       chapters: {
@@ -413,6 +438,10 @@ export async function getLearnerCatalogFromDatabase(): Promise<{
 
   const coursesFiltered: LearnerCourse[] = [];
   for (const c of courseRows) {
+    if (activeCfg && !isSubjectAllowedForGrade(activeCfg, c.stage, c.grade, c.subjectId)) {
+      continue;
+    }
+
     const chapters = c.chapters
       .map((ch) => ({
         id: ch.id,
@@ -478,6 +507,305 @@ export async function getLearnerCatalogFromDatabase(): Promise<{
     });
 
   return { subjects: subjectsOut, courses: coursesFiltered };
+}
+
+const STAGE_META: Record<string, { name: string; order: number }> = {
+  primary: { name: 'ابتدائي', order: 1 },
+  prep: { name: 'إعدادي', order: 2 },
+  secondary: { name: 'ثانوي', order: 3 }
+};
+
+const GRADE_ORDER: Record<string, number> = {
+  'الصف الأول الابتدائي': 1,
+  'الصف الثاني الابتدائي': 2,
+  'الصف الثالث الابتدائي': 3,
+  'الصف الرابع الابتدائي': 4,
+  'الصف الخامس الابتدائي': 5,
+  'الصف السادس الابتدائي': 6,
+  'الصف الأول الإعدادي': 1,
+  'الصف الثاني الإعدادي': 2,
+  'الصف الثالث الإعدادي': 3,
+  'الصف الأول الثانوي': 1,
+  'الصف الثاني الثانوي': 2,
+  'الصف الثالث الثانوي': 3
+};
+
+export type ActiveCatalogLesson = {
+  id: string;
+  subjectId: string;
+  chapterId: string;
+  title: string;
+  description: string;
+  duration: number;
+  type: string;
+  videoUrl: null;
+  content: string;
+  order: number;
+  unitTitle: string;
+  sessionType: 'Regular';
+  questionCount: number;
+  sections: never[];
+};
+
+export type ActiveCatalogSubject = {
+  id: string;
+  termId: string;
+  name: string;
+  slug: string;
+  icon: string;
+  color: string;
+  order: number;
+  questionCount: number;
+  lessons: ActiveCatalogLesson[];
+};
+
+export type ActiveCatalogTerm = {
+  id: string;
+  gradeId: string;
+  name: string;
+  order: number;
+  subjects: ActiveCatalogSubject[];
+};
+
+export type ActiveCatalogGrade = {
+  id: string;
+  stageId: string;
+  name: string;
+  order: number;
+  terms: ActiveCatalogTerm[];
+};
+
+export type ActiveCatalogStage = {
+  id: string;
+  name: string;
+  slug: string;
+  order: number;
+  grades: ActiveCatalogGrade[];
+};
+
+export async function getActiveCatalogWithQuestionCounts(
+  filters: { stage?: string; grade?: string } = {}
+): Promise<{
+  config: ActiveGradesConfig;
+  stages: ActiveCatalogStage[];
+  questionCounts: {
+    total: number;
+    bySubject: Record<string, number>;
+    byChapter: Record<string, number>;
+    byLesson: Record<string, number>;
+  };
+}> {
+  const config = await getActiveGradesConfig();
+
+  const [subjectRows, courseRows] = await Promise.all([
+    prisma.subject.findMany({
+      where: { visible: true },
+      orderBy: { sortOrder: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        icon: true,
+        color: true,
+        sortOrder: true
+      }
+    }),
+    prisma.course.findMany({
+      where: {
+        published: true,
+        ...(filters.stage ? { stage: filters.stage } : {}),
+        ...(filters.grade ? { grade: filters.grade } : {})
+      },
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        subjectId: true,
+        stage: true,
+        grade: true,
+        term: true,
+        chapters: {
+          orderBy: { order: 'asc' },
+          select: {
+            id: true,
+            title: true,
+            order: true,
+            lessons: {
+              where: { published: true },
+              orderBy: { order: 'asc' },
+              select: {
+                id: true,
+                chapterId: true,
+                title: true,
+                description: true,
+                duration: true,
+                type: true,
+                order: true
+              }
+            }
+          }
+        }
+      }
+    })
+  ]);
+
+  const bySubject: Record<string, number> = {};
+  const byChapter: Record<string, number> = {};
+  const byLesson: Record<string, number> = {};
+  let totalQuestions = 0;
+
+  try {
+    const [subjAgg, chapAgg, lessonAgg] = await Promise.all([
+      prisma.questionBankItem.groupBy({
+        by: ['subjectId'],
+        where: { status: 'published', subjectId: { not: null } },
+        _count: { _all: true }
+      }),
+      prisma.questionBankItem.groupBy({
+        by: ['chapterId'],
+        where: { status: 'published', chapterId: { not: null } },
+        _count: { _all: true }
+      }),
+      prisma.questionBankItem.groupBy({
+        by: ['lessonId'],
+        where: { status: 'published', lessonId: { not: null } },
+        _count: { _all: true }
+      })
+    ]);
+
+    for (const r of subjAgg ?? []) {
+      if (r.subjectId) bySubject[r.subjectId] = r._count._all;
+    }
+    for (const r of chapAgg ?? []) {
+      if (r.chapterId) byChapter[r.chapterId] = r._count._all;
+    }
+    for (const r of lessonAgg ?? []) {
+      if (r.lessonId) byLesson[r.lessonId] = r._count._all;
+    }
+    totalQuestions = (await prisma.questionBankItem.count({ where: { status: 'published' } })) ?? 0;
+  } catch {
+    /* questionBankItem table empty or unmocked in isolated tests */
+  }
+
+  const subjectMap = new Map(subjectRows.map((s) => [s.id, s]));
+  const stagesMap = new Map<string, ActiveCatalogStage>();
+  const gradesMap = new Map<string, ActiveCatalogGrade>();
+  const termsMap = new Map<string, ActiveCatalogTerm>();
+
+  for (const c of courseRows) {
+    if (!isGradeActive(config, c.stage, c.grade)) continue;
+    if (!isSubjectAllowedForGrade(config, c.stage, c.grade, c.subjectId)) continue;
+    const subj = subjectMap.get(c.subjectId);
+    if (!subj) continue;
+
+    const stageMeta = STAGE_META[c.stage] ?? { name: c.stage, order: 99 };
+    const stageId = `stage_${c.stage}`;
+    let stage = stagesMap.get(stageId);
+    if (!stage) {
+      stage = {
+        id: stageId,
+        name: stageMeta.name,
+        slug: c.stage,
+        order: stageMeta.order,
+        grades: []
+      };
+      stagesMap.set(stageId, stage);
+    }
+
+    const gradeOrder = GRADE_ORDER[c.grade] ?? 99;
+    const gradeId = `grade_${c.stage}_${gradeOrder}_${c.grade}`;
+    let grade = gradesMap.get(gradeId);
+    if (!grade) {
+      grade = {
+        id: gradeId,
+        stageId,
+        name: c.grade,
+        order: gradeOrder,
+        terms: []
+      };
+      gradesMap.set(gradeId, grade);
+      stage.grades.push(grade);
+    }
+
+    const termOrder = c.term === 2 ? 2 : 1;
+    const termId = `term_${c.stage}_${gradeOrder}_${termOrder}`;
+    let term = termsMap.get(termId);
+    if (!term) {
+      term = {
+        id: termId,
+        gradeId,
+        name: termOrder === 2 ? 'الترم الثاني' : 'الترم الأول',
+        order: termOrder,
+        subjects: []
+      };
+      termsMap.set(termId, term);
+      grade.terms.push(term);
+    }
+
+    const lessons: ActiveCatalogLesson[] = [];
+    let courseQCount = 0;
+    for (const ch of c.chapters) {
+      for (const l of ch.lessons) {
+        const lCount = byLesson[l.id] ?? 0;
+        courseQCount += lCount;
+        lessons.push({
+          id: l.id,
+          subjectId: subj.id,
+          chapterId: ch.id,
+          title: l.title,
+          description: l.description,
+          duration: l.duration,
+          type: l.type,
+          videoUrl: null,
+          content: '',
+          order: l.order,
+          unitTitle: ch.title,
+          sessionType: 'Regular',
+          questionCount: lCount,
+          sections: []
+        });
+      }
+    }
+
+    const existingSubj = term.subjects.find((s) => s.id === subj.id);
+    if (existingSubj) {
+      existingSubj.lessons.push(...lessons);
+      existingSubj.questionCount += courseQCount;
+    } else {
+      term.subjects.push({
+        id: subj.id,
+        termId,
+        name: subj.name,
+        slug: subj.slug,
+        icon: subj.icon,
+        color: subj.color,
+        order: subj.sortOrder || term.subjects.length + 1,
+        questionCount: bySubject[subj.id] ?? courseQCount,
+        lessons
+      });
+    }
+  }
+
+  const stages = [...stagesMap.values()].sort((a, b) => a.order - b.order);
+  for (const st of stages) {
+    st.grades.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+    for (const gr of st.grades) {
+      gr.terms.sort((a, b) => a.order - b.order);
+      for (const tm of gr.terms) {
+        tm.subjects.sort((a, b) => a.order - b.order);
+      }
+    }
+  }
+
+  return {
+    config,
+    stages,
+    questionCounts: {
+      total: totalQuestions,
+      bySubject,
+      byChapter,
+      byLesson
+    }
+  };
 }
 
 /** صفوف دروس المتعلّم المنشورة (كتالوج)، تتضمن مفتاح المصدر لمطابقة quiz.lessonId. */

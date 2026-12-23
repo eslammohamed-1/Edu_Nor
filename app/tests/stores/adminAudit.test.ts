@@ -6,8 +6,7 @@ vi.mock('@/services/http/client', () => ({
 }));
 
 vi.mock('@/services/adminSystemService', () => ({
-  fetchAuditLogs: vi.fn(),
-  clearRemoteAuditLogs: vi.fn()
+  fetchAuditLogs: vi.fn()
 }));
 
 import { getApiBase } from '@/services/http/client';

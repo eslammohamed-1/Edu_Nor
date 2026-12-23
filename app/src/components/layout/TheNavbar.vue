@@ -35,15 +35,20 @@ async function handleLogout() {
 
       <div class="navbar-links hidden-mobile">
         <RouterLink to="/" class="nav-link font-ar">الرئيسية</RouterLink>
-        <RouterLink to="/subjects" class="nav-link font-ar">المواد الدراسية</RouterLink>
+        <RouterLink to="/subjects" class="nav-link font-ar">بنك الأسئلة</RouterLink>
+        <RouterLink to="/practice" class="nav-link font-ar">كوّن اختبار</RouterLink>
         <RouterLink to="/quiz" class="nav-link font-ar">الاختبارات</RouterLink>
         <RouterLink v-if="isAuthenticated" to="/dashboard" class="nav-link font-ar">لوحتي</RouterLink>
-        <RouterLink v-if="isAuthenticated" to="/my-notes" class="nav-link font-ar hidden-mobile">
-          ملاحظاتي
+        <RouterLink v-if="isAuthenticated" to="/my-attempts" class="nav-link font-ar hidden-mobile">
+          محاولاتي
+        </RouterLink>
+        <RouterLink v-if="isAuthenticated" to="/my-mistakes" class="nav-link font-ar hidden-mobile">
+          أخطائي
         </RouterLink>
         <RouterLink v-if="isAuthenticated" to="/leaderboard" class="nav-link font-ar hidden-mobile">
           المتصدرون
         </RouterLink>
+        <RouterLink to="/pricing" class="nav-link font-ar">الاشتراكات</RouterLink>
         <RouterLink
           v-if="isSuperAdmin"
           to="/admin"
@@ -78,6 +83,26 @@ async function handleLogout() {
             <RouterLink to="/dashboard" class="dropdown-item font-ar">
               <AppIcon name="LayoutDashboard" :size="16" />
               لوحة التحكم
+            </RouterLink>
+            <RouterLink to="/my-attempts" class="dropdown-item font-ar">
+              <AppIcon name="History" :size="16" />
+              محاولاتي
+            </RouterLink>
+            <RouterLink to="/my-mistakes" class="dropdown-item font-ar">
+              <AppIcon name="AlertTriangle" :size="16" />
+              بنك أخطائي
+            </RouterLink>
+            <RouterLink to="/certificates" class="dropdown-item font-ar">
+              <AppIcon name="Award" :size="16" />
+              شهاداتي
+            </RouterLink>
+            <RouterLink to="/pricing" class="dropdown-item font-ar">
+              <AppIcon name="Crown" :size="16" />
+              الاشتراكات وتفعيل كود
+            </RouterLink>
+            <RouterLink to="/my-notes" class="dropdown-item font-ar">
+              <AppIcon name="NotebookPen" :size="16" />
+              ملاحظاتي
             </RouterLink>
             <RouterLink to="/profile" class="dropdown-item font-ar">
               <AppIcon name="User" :size="16" />
@@ -131,9 +156,14 @@ async function handleLogout() {
           </div>
           <div class="drawer-links p-lg flex flex-col gap-lg">
             <RouterLink to="/" class="nav-link font-ar" @click="closeMobile">الرئيسية</RouterLink>
-            <RouterLink to="/subjects" class="nav-link font-ar" @click="closeMobile">المواد الدراسية</RouterLink>
+            <RouterLink to="/subjects" class="nav-link font-ar" @click="closeMobile">بنك الأسئلة</RouterLink>
+            <RouterLink to="/practice" class="nav-link font-ar" @click="closeMobile">كوّن اختبار</RouterLink>
             <RouterLink to="/quiz" class="nav-link font-ar" @click="closeMobile">الاختبارات</RouterLink>
+            <RouterLink to="/pricing" class="nav-link font-ar" @click="closeMobile">الاشتراكات</RouterLink>
             <RouterLink v-if="isAuthenticated" to="/dashboard" class="nav-link font-ar" @click="closeMobile">لوحتي</RouterLink>
+            <RouterLink v-if="isAuthenticated" to="/my-attempts" class="nav-link font-ar" @click="closeMobile">محاولاتي</RouterLink>
+            <RouterLink v-if="isAuthenticated" to="/my-mistakes" class="nav-link font-ar" @click="closeMobile">بنك أخطائي</RouterLink>
+            <RouterLink v-if="isAuthenticated" to="/certificates" class="nav-link font-ar" @click="closeMobile">شهاداتي</RouterLink>
             <RouterLink v-if="isAuthenticated" to="/my-notes" class="nav-link font-ar" @click="closeMobile">ملاحظاتي</RouterLink>
             <RouterLink v-if="isAuthenticated" to="/leaderboard" class="nav-link font-ar" @click="closeMobile">المتصدرون</RouterLink>
             <RouterLink

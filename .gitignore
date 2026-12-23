@@ -16,6 +16,7 @@ Thumbs.db
 # Env
 .env
 .env.*.local
+.firebaserc
 
 # Playwright
 /playwright-report/
@@ -24,3 +25,6 @@ Thumbs.db
 
 # SQLite legacy (U1+ uses PostgreSQL)
 *.db
+
+# PostgreSQL backups (may contain PII)
+backups/

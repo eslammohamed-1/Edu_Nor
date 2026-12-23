@@ -2,7 +2,7 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { UserRole } from '@/types/auth';
 import { isApiMode } from '@/lib/dataMode';
-import { clearRemoteAuditLogs, fetchAuditLogs } from '@/services/adminSystemService';
+import { fetchAuditLogs } from '@/services/adminSystemService';
 
 export interface AuditEntry {
   id: string;
@@ -78,19 +78,6 @@ export const useAdminAuditStore = defineStore('adminAudit', () => {
     writeStorage(logs.value);
   }
 
-  function clear() {
-    logs.value = [];
-    if (!isApiMode()) {
-      writeStorage([]);
-      return;
-    }
-    error.value = null;
-    void clearRemoteAuditLogs().then((ok) => {
-      if (!ok) error.value = 'تعذّر مسح سجل التدقيق على الخادم';
-      else void fetchLogs();
-    });
-  }
-
   function exportLogs(): AuditEntry[] {
     return [...logs.value];
   }
@@ -99,5 +86,5 @@ export const useAdminAuditStore = defineStore('adminAudit', () => {
     error.value = null;
   }
 
-  return { logs, loading, error, fetchLogs, log, clear, exportLogs, clearError };
+  return { logs, loading, error, fetchLogs, log, exportLogs, clearError };
 });

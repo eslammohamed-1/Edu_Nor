@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useAdminContentStore } from '@/stores/admin/adminContent';
+import { useCurriculumStore } from '@/stores/curriculum';
 import ConfirmDialog from '@/components/admin/shared/ConfirmDialog.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import type { SubjectInfo, Stage } from '@/types/course';
-import curriculumData from '@/fixtures/demo-catalog/generated/curriculum.json';
 
 const store = useAdminContentStore();
+const curriculumStore = useCurriculumStore();
+
+onMounted(() => {
+  if (!curriculumStore.stages.length) {
+    void curriculumStore.hydrateFromApi();
+  }
+});
 
 const showForm = ref(false);
 const editSubject = ref<SubjectInfo | null>(null);
@@ -15,7 +22,7 @@ const confirmDelete = ref({ open: false, id: '', name: '' });
 // الحصول على كل التيرمات المتاحة للاختيار منها عند إنشاء مادة
 const allTerms = computed(() => {
   const terms: { id: string; name: string; gradeName: string; stageLabel: string }[] = [];
-  for (const stage of curriculumData.stages) {
+  for (const stage of curriculumStore.stages) {
     for (const grade of stage.grades) {
       for (const term of grade.terms) {
         terms.push({

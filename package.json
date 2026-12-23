@@ -3,7 +3,7 @@
   "private": true,
   "description": "Monorepo root — استخدم npm من هنا لتشغيل الواجهة دون cd app",
   "engines": {
-    "node": ">=20.10.0"
+    "node": ">=22.6.0"
   },
   "scripts": {
     "dev": "npm run dev --prefix app",
@@ -11,11 +11,16 @@
     "dev:server": "npm run dev --prefix server",
     "build": "npm run build --prefix app",
     "build:server": "npm run build --prefix server",
+    "test": "npm run test:server && npm run test:app",
+    "test:server": "npm test --prefix server",
+    "test:app": "npm test --prefix app",
     "build:catalog": "python3 scripts/build_catalog_from_csv.py",
     "preview": "npm run preview --prefix app",
     "db:up": "docker compose -f server/docker-compose.yml up -d",
     "db:down": "docker compose -f server/docker-compose.yml down",
     "local:dev": "bash scripts/local-dev.sh",
+    "db:backup": "bash scripts/pg-backup.sh",
+    "db:restore": "bash scripts/pg-restore.sh",
     "compose:staging": "docker compose -f docker-compose.staging.yml up --build -d",
     "compose:staging:down": "docker compose -f docker-compose.staging.yml down",
     "db:migrate": "npm run db:migrate --prefix server",

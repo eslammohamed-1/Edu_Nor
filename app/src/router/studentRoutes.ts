@@ -21,6 +21,24 @@ export const studentRoutes: RouteRecordRaw[] = [
     meta: { title: 'ملفي الشخصي — إديو نور', requiresAuth: true }
   },
   {
+    path: '/my-attempts',
+    name: 'my-attempts',
+    component: () => import('@/views/MyAttemptsPage.vue'),
+    meta: { title: 'محاولاتي — إديو نور', requiresAuth: true }
+  },
+  {
+    path: '/my-mistakes',
+    name: 'my-mistakes',
+    component: () => import('@/views/MyMistakesPage.vue'),
+    meta: { title: 'بنك أخطائي — إديو نور', requiresAuth: true }
+  },
+  {
+    path: '/certificates',
+    name: 'my-certificates',
+    component: () => import('@/views/MyCertificatesPage.vue'),
+    meta: { title: 'شهاداتي — إديو نور', requiresAuth: true }
+  },
+  {
     path: '/certificates/:certificateId',
     name: 'certificate',
     component: () => import('@/views/CertificatePage.vue'),

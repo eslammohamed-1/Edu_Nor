@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useCurriculumStore } from '@/stores/curriculum';
 import { useQuizStore } from '@/stores/quiz';
 import { useLessonProgress } from '@/composables/useLessonProgress';
 import { useToast } from '@/composables/useToast';
+import { useAuth } from '@/composables/useAuth';
+import { getApiBase } from '@/services/http/client';
+import {
+  addBookmark,
+  fetchBookmarks,
+  fetchNotes,
+  removeBookmark,
+  upsertNote
+} from '@/services/notesService';
 import LessonPlayer from '@/components/courses/LessonPlayer.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import AppButton from '@/components/common/AppButton.vue';
@@ -16,6 +25,7 @@ const router = useRouter();
 const store = useCurriculumStore();
 const quizStore = useQuizStore();
 const toast = useToast();
+const { isAuthenticated } = useAuth();
 
 const lessonId = computed(() => route.params.lessonId as string);
 
@@ -25,6 +35,92 @@ const lessonData = computed(() => store.findLessonById(lessonId.value));
 const lesson = computed(() => lessonData.value?.lesson);
 const subject = computed(() => lessonData.value?.subject);
 const safeLessonContent = computed(() => sanitizeHtml(lesson.value?.content ?? ''));
+
+const isQuestionBankOnly = computed(() => store.activeGradesConfig?.questionBankOnlyMode ?? true);
+const showVideoPlayer = computed(() => {
+  if (!lesson.value) return false;
+  if (!isQuestionBankOnly.value) return true;
+  return Boolean(lesson.value.videoUrl && lesson.value.videoUrl.trim());
+});
+
+const lessonQuestionCount = computed(() => {
+  if (!lesson.value) return 0;
+  return lesson.value.questionCount ?? store.questionCounts.byLesson[lesson.value.id] ?? 0;
+});
+
+const canUseNotesApi = computed(() => Boolean(getApiBase() && isAuthenticated.value));
+const isBookmarked = ref(false);
+const bookmarkBusy = ref(false);
+const showNoteEditor = ref(false);
+const noteDraft = ref('');
+const noteSaving = ref(false);
+
+async function hydrateBookmarkAndNote() {
+  isBookmarked.value = false;
+  noteDraft.value = '';
+  if (!canUseNotesApi.value || !lessonId.value) return;
+  const [bRes, nRes] = await Promise.allSettled([fetchBookmarks(), fetchNotes()]);
+  if (bRes.status === 'fulfilled') {
+    isBookmarked.value = bRes.value.some((b) => b.lessonId === lessonId.value);
+  }
+  if (nRes.status === 'fulfilled') {
+    const existing = nRes.value.find((n) => n.lessonId === lessonId.value);
+    if (existing) noteDraft.value = existing.body;
+  }
+}
+
+watch(
+  [lessonId, canUseNotesApi],
+  () => {
+    void hydrateBookmarkAndNote();
+  },
+  { immediate: true }
+);
+
+async function toggleBookmark() {
+  if (!lesson.value || !canUseNotesApi.value || bookmarkBusy.value) return;
+  bookmarkBusy.value = true;
+  try {
+    if (isBookmarked.value) {
+      await removeBookmark(lesson.value.id);
+      isBookmarked.value = false;
+      toast.info('تمت إزالة الدرس من المحفوظات');
+    } else {
+      await addBookmark(lesson.value.id);
+      isBookmarked.value = true;
+      toast.success('تم حفظ الدرس');
+    }
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'تعذّر تحديث الحفظ');
+  } finally {
+    bookmarkBusy.value = false;
+  }
+}
+
+async function saveLessonNote() {
+  if (!lesson.value || !canUseNotesApi.value) return;
+  noteSaving.value = true;
+  try {
+    await upsertNote(lesson.value.id, noteDraft.value);
+    toast.success('تم حفظ ملاحظتك على الدرس');
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : 'تعذّر حفظ الملاحظة');
+  } finally {
+    noteSaving.value = false;
+  }
+}
+
+function startLessonSession(mode: 'practice' | 'exam') {
+  if (!lesson.value || !subject.value) return;
+  router.push({
+    path: '/practice',
+    query: {
+      subjectId: subject.value.id,
+      lessonId: lesson.value.id,
+      mode
+    }
+  });
+}
 
 const adjacent = computed(() => store.getAdjacentLessons(lessonId.value));
 const relatedQuiz = computed(() =>
@@ -65,7 +161,7 @@ async function markComplete() {
     <div v-if="lesson && subject" class="lesson-layout">
       <div class="lesson-main">
         <nav class="breadcrumb font-ar">
-          <RouterLink to="/subjects">المواد</RouterLink>
+          <RouterLink to="/subjects">بنك الأسئلة</RouterLink>
           <AppIcon name="ChevronLeft" :size="14" />
           <RouterLink :to="`/subjects/${subject.id}`">{{ subject.name }}</RouterLink>
           <AppIcon name="ChevronLeft" :size="14" />
@@ -73,6 +169,7 @@ async function markComplete() {
         </nav>
 
         <LessonPlayer
+          v-if="showVideoPlayer"
           :video-url="lesson.videoUrl ?? undefined"
           :title="lesson.title"
           :initial-seconds="watchedSeconds"
@@ -82,14 +179,14 @@ async function markComplete() {
           <div class="lesson-head">
             <div>
               <AppBadge :variant="store.isLessonComplete(lesson.id) ? 'success' : 'teal'">
-                {{ store.isLessonComplete(lesson.id) ? 'مكتمل' : 'قيد التعلم' }}
+                {{ store.isLessonComplete(lesson.id) ? 'مكتمل' : 'قيد التدريب' }}
               </AppBadge>
               <h1 class="lesson-title text-navy font-ar">{{ lesson.title }}</h1>
-              <p class="lesson-desc text-secondary font-ar">{{ lesson.description }}</p>
+              <p v-if="lesson.description" class="lesson-desc text-secondary font-ar">{{ lesson.description }}</p>
               <div class="lesson-meta">
                 <span>
-                  <AppIcon name="Clock" :size="16" />
-                  {{ lesson.duration }} دقيقة
+                  <AppIcon name="HelpCircle" :size="16" color="var(--color-gold)" />
+                  {{ lessonQuestionCount }} سؤال متاح
                 </span>
                 <span>
                   <AppIcon name="BookOpen" :size="16" />
@@ -97,19 +194,77 @@ async function markComplete() {
                 </span>
               </div>
             </div>
-            <AppButton
-              :variant="store.isLessonComplete(lesson.id) ? 'ghost' : 'primary'"
-              @click="markComplete"
-            >
-              <AppIcon
-                :name="store.isLessonComplete(lesson.id) ? 'CheckCircle2' : 'Circle'"
-                :size="18"
-              />
-              <span style="margin-inline-start: 6px">
-                {{ store.isLessonComplete(lesson.id) ? 'تم الإتمام' : 'تحديد كمكتمل' }}
-              </span>
-            </AppButton>
+            <div class="lesson-head-actions">
+              <AppButton
+                v-if="canUseNotesApi"
+                variant="ghost"
+                :loading="bookmarkBusy"
+                @click="toggleBookmark"
+              >
+                <AppIcon :name="isBookmarked ? 'BookmarkCheck' : 'Bookmark'" :size="18" />
+                <span style="margin-inline-start: 6px">{{ isBookmarked ? 'محفوظ' : 'حفظ الدرس' }}</span>
+              </AppButton>
+              <AppButton
+                v-if="canUseNotesApi"
+                variant="secondary"
+                @click="showNoteEditor = !showNoteEditor"
+              >
+                <AppIcon name="NotebookPen" :size="18" />
+                <span style="margin-inline-start: 6px">ملاحظتي</span>
+              </AppButton>
+              <AppButton
+                :variant="store.isLessonComplete(lesson.id) ? 'ghost' : 'primary'"
+                @click="markComplete"
+              >
+                <AppIcon
+                  :name="store.isLessonComplete(lesson.id) ? 'CheckCircle2' : 'Circle'"
+                  :size="18"
+                />
+                <span style="margin-inline-start: 6px">
+                  {{ store.isLessonComplete(lesson.id) ? 'تم الإتمام' : 'تحديد كمكتمل' }}
+                </span>
+              </AppButton>
+            </div>
           </div>
+
+          <!-- Lesson Question Bank Card -->
+          <section class="qb-lesson-card">
+            <div class="qb-lesson-info">
+              <AppIcon name="Zap" :size="32" color="var(--color-gold)" />
+              <div>
+                <h3 class="font-ar text-navy">بنك أسئلة الدرس</h3>
+                <p class="font-ar text-secondary">
+                  {{ lessonQuestionCount > 0 ? `يوجد ${lessonQuestionCount} سؤال مرتبط بهذا الدرس.` : 'ابدأ التدريب على أسئلة هذا الدرس أو خصص اختباراً سريعاً.' }}
+                </p>
+              </div>
+            </div>
+            <div class="qb-lesson-actions">
+              <AppButton @click="startLessonSession('practice')">
+                تدرّب على أسئلة الدرس (بشرح فوري)
+              </AppButton>
+              <AppButton variant="secondary" @click="startLessonSession('exam')">
+                اختبار سريع على الدرس
+              </AppButton>
+            </div>
+          </section>
+
+          <!-- Collapsible Note Editor -->
+          <section v-if="canUseNotesApi && showNoteEditor" class="note-editor-card animate-fade-in">
+            <label class="note-label font-ar text-navy" :for="`note-${lesson.id}`">
+              ملاحظتي على هذا الدرس
+            </label>
+            <textarea
+              :id="`note-${lesson.id}`"
+              v-model="noteDraft"
+              class="note-textarea font-ar"
+              rows="4"
+              placeholder="اكتب أهم القوانين أو الملاحظات لتراجعها لاحقاً في صفحة ملاحظاتي..."
+            />
+            <div class="note-editor-actions">
+              <AppButton size="sm" :loading="noteSaving" @click="saveLessonNote">حفظ الملاحظة</AppButton>
+              <RouterLink to="/my-notes" class="notes-link font-ar">عرض كل ملاحظاتي</RouterLink>
+            </div>
+          </section>
 
           <!-- Sections -->
           <div v-if="lesson.sections && lesson.sections.length > 0" class="sections-list">
@@ -128,7 +283,7 @@ async function markComplete() {
             </div>
           </div>
 
-          <div class="lesson-content" v-html="safeLessonContent"></div>
+          <div v-if="safeLessonContent && (!isQuestionBankOnly || safeLessonContent.length > 30)" class="lesson-content" v-html="safeLessonContent"></div>
 
           <div v-if="relatedQuiz" class="lesson-quiz-banner">
             <div class="quiz-banner-info">
@@ -189,7 +344,7 @@ async function markComplete() {
               :color="store.isLessonComplete(l.id) ? 'var(--color-success)' : 'var(--text-muted)'"
             />
             <span class="font-ar">{{ l.title }}</span>
-            <span class="duration-tag font-ar">{{ l.duration }}د</span>
+            <span class="duration-tag font-ar">{{ l.questionCount ?? store.questionCounts.byLesson[l.id] ?? 0 }}س</span>
           </button>
         </div>
       </aside>
@@ -199,7 +354,7 @@ async function markComplete() {
       <AppIcon name="SearchX" :size="64" color="var(--text-muted)" />
       <h2 class="text-navy font-ar">لم يتم العثور على الدرس</h2>
       <RouterLink to="/subjects">
-        <AppButton>العودة إلى المواد</AppButton>
+        <AppButton>العودة إلى بنك الأسئلة</AppButton>
       </RouterLink>
     </div>
   </div>
@@ -464,6 +619,76 @@ async function markComplete() {
   flex-direction: column;
   align-items: center;
   gap: var(--space-md);
+}
+
+.lesson-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.qb-lesson-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  margin: var(--space-lg) 0;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--color-teal) 10%, var(--bg-card));
+  border: 1px solid color-mix(in srgb, var(--color-teal) 35%, var(--border-color));
+}
+
+.qb-lesson-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.qb-lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.note-editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  margin-bottom: var(--space-lg);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  background: var(--bg-section);
+}
+
+.note-label {
+  font-weight: var(--weight-semibold);
+}
+
+.note-textarea {
+  width: 100%;
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  resize: vertical;
+  font-size: var(--text-body-sm);
+}
+
+.note-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.notes-link {
+  color: var(--color-teal);
+  font-size: var(--text-body-sm);
+  text-decoration: none;
 }
 
 @media (max-width: 992px) {

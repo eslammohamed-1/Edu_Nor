@@ -41,12 +41,14 @@ export interface SubjectInfo {
   icon: string;
   color: string;
   order: number;
+  questionCount?: number;
   lessons: LessonInfo[];
 }
 
 export interface LessonInfo {
   id: string;
   subjectId: string;
+  chapterId?: string;
   title: string;
   description: string;
   duration: number;
@@ -56,6 +58,7 @@ export interface LessonInfo {
   order: number;
   unitTitle?: string | null;
   sessionType: SessionType;
+  questionCount?: number;
   sections: SectionInfo[];
 }
 
@@ -69,6 +72,24 @@ export interface SectionInfo {
   order: number;
   hasQuiz: boolean;
   hasWorksheet: boolean;
+}
+
+export interface ActiveGradeEntry {
+  stage: Stage;
+  grade: string;
+  subjectIds?: string[];
+}
+
+export interface ActiveGradesConfig {
+  activeGrades: ActiveGradeEntry[];
+  questionBankOnlyMode: boolean;
+}
+
+export interface QuestionCountsSummary {
+  total: number;
+  bySubject: Record<string, number>;
+  byChapter: Record<string, number>;
+  byLesson: Record<string, number>;
 }
 
 // ──────────────────────────────────────────────

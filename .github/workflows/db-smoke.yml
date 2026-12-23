@@ -32,12 +32,17 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: server/package-lock.json
 
       - name: Install
         run: npm ci
+
+      - name: Prisma validate
+        env:
+          DATABASE_URL: postgresql://edunor:edunor@localhost:5432/edunor
+        run: npx prisma validate
 
       - name: Prisma migrate deploy
         env:

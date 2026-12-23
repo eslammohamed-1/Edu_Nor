@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { Stage } from '@/types/course';
 import { GRADES_BY_STAGE } from '@/config/educationTracks';
+import { useCurriculumStore } from '@/stores/curriculum';
 
 const props = defineProps<{
   stage: Stage;
@@ -12,7 +13,18 @@ defineEmits<{
   back: [];
 }>();
 
-const grades = computed(() => GRADES_BY_STAGE[props.stage] ?? []);
+const curriculumStore = useCurriculumStore();
+
+const gradeItems = computed(() => {
+  const list = GRADES_BY_STAGE[props.stage] ?? [];
+  const active = curriculumStore.activeGradesConfig?.activeGrades ?? [];
+  return list.map((name) => ({
+    name,
+    enabled:
+      active.length === 0 ||
+      active.some((e) => e.stage === props.stage && e.grade === name)
+  }));
+});
 </script>
 
 <template>
@@ -22,9 +34,16 @@ const grades = computed(() => GRADES_BY_STAGE[props.stage] ?? []);
     </button>
     <p class="prompt font-ar">الآن اختر صفك:</p>
     <ul class="choice-list" role="list">
-      <li v-for="g in grades" :key="g">
-        <button type="button" class="choice-btn font-ar" @click="$emit('select', g)">
-          {{ g }}
+      <li v-for="g in gradeItems" :key="g.name">
+        <button
+          type="button"
+          class="choice-btn font-ar"
+          :class="{ 'choice-btn--disabled': !g.enabled }"
+          :disabled="!g.enabled"
+          @click="g.enabled && $emit('select', g.name)"
+        >
+          <span>{{ g.name }}</span>
+          <span v-if="!g.enabled" class="soon-badge">قريباً</span>
         </button>
       </li>
     </ul>
@@ -79,10 +98,26 @@ const grades = computed(() => GRADES_BY_STAGE[props.stage] ?? []);
   cursor: pointer;
   box-shadow: var(--shadow-sm);
   text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
-.choice-btn:hover {
+.choice-btn:hover:not(:disabled) {
   border-color: var(--color-gold);
   box-shadow: var(--shadow-md);
+}
+.choice-btn--disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.soon-badge {
+  font-size: 0.75rem;
+  font-weight: var(--weight-medium);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--bg-section);
+  color: var(--text-muted);
 }
 </style>

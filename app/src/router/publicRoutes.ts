@@ -51,6 +51,16 @@ export const publicRoutes: RouteRecordRaw[] = [
     meta: { title: 'إنشاء حساب — إديو نور', requiresGuest: true }
   },
   {
+    path: '/pricing',
+    name: 'pricing',
+    component: () => import('@/views/PricingPage.vue'),
+    meta: { title: 'الاشتراكات وتفعيل الكود — إديو نور' }
+  },
+  {
+    path: '/subscription',
+    redirect: '/pricing'
+  },
+  {
     path: '/verify-email',
     name: 'verify-email',
     component: () => import('@/views/VerifyEmailPage.vue'),

@@ -5,12 +5,19 @@ export interface QuizOption {
 
 export type QuestionType = 'ordering' | 'mcq' | 'mrq' | 'matching' | 'gap' | 'string' | 'input' | 'frq' | 'counting' | 'puzzle' | 'opinion' | 'gmrq' | 'multipart';
 
+export type QuestionDifficulty = 'easy' | 'medium' | 'hard';
+
 export interface BaseQuestion {
   id: string;
   type: QuestionType;
   stem: string;
   explanation?: string;
   points?: number;
+  difficulty?: QuestionDifficulty;
+  subjectId?: string;
+  chapterId?: string;
+  lessonId?: string;
+  isFreePreview?: boolean;
 }
 
 export interface Choice {
@@ -26,18 +33,20 @@ export interface McqQuestion extends BaseQuestion {
 
 export interface OrderingQuestion extends BaseQuestion {
   type: 'ordering';
-  choices: Choice[]; // مرتبة بالترتيب الصحيح
+  choices: Choice[]; // مرتبة بالترتيب الصحيح في الخادم فقط؛ عشوائية للمتعلّم قبل التسليم
 }
 
 export interface MatchingPair {
   id: string;
   left: string;
-  right: string;
+  right?: string;
 }
 
 export interface MatchingQuestion extends BaseQuestion {
   type: 'matching';
   pairs: MatchingPair[];
+  /** خيارات الجهة اليمنى بعد إزالة الإجابة الصحيحة من pairs (قبل التسليم) */
+  rightOptions?: string[];
 }
 
 export interface GapQuestion extends BaseQuestion {
@@ -48,12 +57,12 @@ export interface GapQuestion extends BaseQuestion {
 
 export interface StringQuestion extends BaseQuestion {
   type: 'string' | 'frq';
-  answer: string;
+  answer?: string;
 }
 
 export interface InputQuestion extends BaseQuestion {
   type: 'input' | 'counting';
-  answer: string;
+  answer?: string;
   unit?: string;
 }
 
@@ -65,7 +74,7 @@ export interface PuzzlePiece {
 export interface PuzzleQuestion extends BaseQuestion {
   type: 'puzzle';
   pieces: PuzzlePiece[];
-  solution: string[]; // ترتيب الـ IDs
+  solution?: string[]; // ترتيب الـ IDs (يُرجَع بعد التسليم فقط)
   completeImage: string;
 }
 
@@ -116,7 +125,10 @@ export interface QuizAnswer {
 export type { QuizAnswerEnvelopeV1 } from '@/schemas/quizAnswerPayload';
 
 export interface QuizAttempt {
+  attemptId?: string;
   quizId: string;
+  mode?: 'exam' | 'practice';
+  timedOut?: boolean;
   answers: QuizAnswer[];
   score: number;
   total: number;

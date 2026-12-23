@@ -11,10 +11,16 @@ import ProfileCard from '@/components/dashboard/ProfileCard.vue';
 import NextLessonWidget from '@/components/student/NextLessonWidget.vue';
 import StreakWidget from '@/components/student/StreakWidget.vue';
 import BadgesGrid from '@/components/student/BadgesGrid.vue';
+import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton.vue';
+import AppBadge from '@/components/common/AppBadge.vue';
+import AppIcon from '@/components/common/AppIcon.vue';
+import { readStoredAuth } from '@/lib/authStorage';
 import { getApiBase } from '@/services/http/client';
 import { fetchMyLessonProgress } from '@/services/lessonProgressService';
-
-import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton.vue';
+import {
+  fetchMyQuestionHistorySummary,
+  type QuestionHistorySummary
+} from '@/services/quizAttemptsService';
 
 const { user } = useAuth();
 const curriculum = useCurriculumStore();
@@ -25,65 +31,96 @@ const mySubjects = computed(() => {
   return curriculum.subjectsForUser(user.value);
 });
 
-const totalLessonsCompleted = computed(() => curriculum.completedLessons.size);
-
 /** ساعات التعلم الحقيقية من الخادم (مجموع watchedSeconds) */
 const realLearningMinutes = ref<number | null>(null);
+const historySummary = ref<QuestionHistorySummary | null>(null);
 
 onMounted(async () => {
-  if (!getApiBase()) return;
-  try {
-    const items = await fetchMyLessonProgress();
-    const totalSeconds = items.reduce((sum, i) => sum + (i.watchedSeconds ?? 0), 0);
+  if (!getApiBase() || !readStoredAuth()?.token) return;
+  const [progressRes, historyRes] = await Promise.allSettled([
+    fetchMyLessonProgress(),
+    fetchMyQuestionHistorySummary()
+  ]);
+  if (progressRes.status === 'fulfilled') {
+    const totalSeconds = progressRes.value.reduce((sum, i) => sum + (i.watchedSeconds ?? 0), 0);
     realLearningMinutes.value = Math.round(totalSeconds / 60);
-  } catch {
-    /* وضع عدم اتصال — نستخدم التقدير */
   }
-});
-
-/** ساعات التعلم: حقيقية من الخادم أو تقديرية من مدة الدروس المكتملة */
-const learningHoursDisplay = computed(() => {
-  if (realLearningMinutes.value !== null) {
-    return Math.round(realLearningMinutes.value / 60);
+  if (historyRes.status === 'fulfilled') {
+    historySummary.value = historyRes.value;
   }
-  // تقدير من مدة الدروس المكتملة فعلاً (دقائق المحتوى)
-  let totalMinutes = 0;
-  for (const subj of mySubjects.value) {
-    for (const lesson of subj.lessons) {
-      if (curriculum.isLessonComplete(lesson.id)) {
-        totalMinutes += lesson.duration;
-      }
-    }
-  }
-  return Math.round(totalMinutes / 60);
 });
 
 const stats = computed(() => [
   {
-    label: 'دروس مكتملة',
-    value: totalLessonsCompleted.value,
-    icon: 'CheckCircle2',
+    label: 'نسبة الإتقان',
+    value: `${historySummary.value?.masteryPct ?? 0}%`,
+    icon: 'Target',
+    color: 'var(--color-gold)',
+    delta: historySummary.value ? `${historySummary.value.correct} إجابة صحيحة` : undefined
+  },
+  {
+    label: 'أسئلة محلولة',
+    value: historySummary.value?.answered ?? 0,
+    icon: 'ListChecks',
     color: 'var(--color-success)'
   },
   {
-    label: 'مواد نشطة',
-    value: mySubjects.value.filter(s => curriculum.subjectProgress(s.id) > 0).length,
-    icon: 'BookOpen',
-    color: 'var(--color-navy)'
-  },
-  {
-    label: 'ساعات تعلم',
-    value: learningHoursDisplay.value,
-    icon: 'Clock',
-    color: 'var(--color-teal)'
+    label: 'أخطاء للمراجعة',
+    value: historySummary.value?.wrong ?? 0,
+    icon: 'AlertCircle',
+    color: 'var(--color-error)'
   },
   {
     label: 'المواد المتاحة',
     value: mySubjects.value.length,
-    icon: 'Layers',
-    color: 'var(--color-gold)'
+    icon: 'BookOpen',
+    color: 'var(--color-teal)'
   }
 ]);
+
+interface WeaknessAlertItem {
+  key: string;
+  label: string;
+  masteryPct: number;
+  answered: number;
+  wrong: number;
+  to: string;
+}
+
+const weaknessAlerts = computed<WeaknessAlertItem[]>(() => {
+  const summary = historySummary.value;
+  if (!summary) return [];
+
+  const lessonItems: WeaknessAlertItem[] = Object.entries(summary.byLesson ?? {})
+    .filter(([, b]) => b.answered > 0 && b.masteryPct < 70)
+    .map(([lessonId, b]) => {
+      const found = curriculum.findLessonById(lessonId);
+      return {
+        key: `lesson:${lessonId}`,
+        label: found?.lesson.title ?? 'درس يحتاج مراجعة',
+        masteryPct: b.masteryPct,
+        answered: b.answered,
+        wrong: b.wrong,
+        to: `/practice?lessonId=${encodeURIComponent(lessonId)}&onlyWrong=true&mode=practice`
+      };
+    })
+    .sort((a, b) => a.masteryPct - b.masteryPct);
+
+  if (lessonItems.length > 0) return lessonItems.slice(0, 3);
+
+  return Object.entries(summary.bySubject ?? {})
+    .filter(([, b]) => b.answered > 0 && b.masteryPct < 70)
+    .map(([subjectId, b]) => ({
+      key: `subject:${subjectId}`,
+      label: curriculum.findSubjectById(subjectId)?.name ?? 'مادة تحتاج مراجعة',
+      masteryPct: b.masteryPct,
+      answered: b.answered,
+      wrong: b.wrong,
+      to: `/practice?subjectId=${encodeURIComponent(subjectId)}&onlyWrong=true&mode=practice`
+    }))
+    .sort((a, b) => a.masteryPct - b.masteryPct)
+    .slice(0, 3);
+});
 
 const recentLessons = computed(() => {
   const items: Array<{ lesson: LessonInfo; courseTitle: string; courseId: string }> = [];
@@ -119,11 +156,35 @@ const subjectProgress = computed(() => {
 
 <template>
   <DashboardSkeleton v-if="curriculum.isLoading" />
-  
+
   <div v-else class="dashboard-page container">
     <div v-if="user" class="dashboard-grid">
       <div class="dashboard-main">
         <DashboardStats :user-name="user.name" :stats="stats" />
+
+        <section v-if="user.role === 'student' && weaknessAlerts.length > 0" class="weakness-card">
+          <div class="weakness-card-head">
+            <h2 class="font-ar text-navy">
+              <AppIcon name="AlertTriangle" :size="20" color="var(--color-error)" />
+              <span>نقاط تحتاج مراجعة</span>
+            </h2>
+            <RouterLink to="/my-mistakes" class="ql font-ar">كل أخطائي</RouterLink>
+          </div>
+          <div class="weakness-items">
+            <div v-for="item in weaknessAlerts" :key="item.key" class="weakness-item">
+              <div class="weakness-item-info">
+                <span class="font-ar weakness-name">{{ item.label }}</span>
+                <div class="weakness-item-meta">
+                  <AppBadge variant="danger" size="sm">{{ item.masteryPct }}%</AppBadge>
+                  <span class="font-ar text-secondary">{{ item.wrong }} خطأ من {{ item.answered }}</span>
+                </div>
+              </div>
+              <RouterLink :to="item.to" class="practice-now-link font-ar">
+                تدرّب الآن
+              </RouterLink>
+            </div>
+          </div>
+        </section>
 
         <NextLessonWidget v-if="user.role === 'student'" />
 
@@ -133,8 +194,13 @@ const subjectProgress = computed(() => {
         </div>
 
         <div v-if="user.role === 'student'" class="quick-links font-ar">
-          <RouterLink to="/leaderboard" class="ql">لوحة المتصدرين</RouterLink>
+          <RouterLink to="/practice" class="ql">كوّن اختبار</RouterLink>
+          <RouterLink to="/my-attempts" class="ql">محاولاتي</RouterLink>
+          <RouterLink to="/my-mistakes" class="ql">بنك أخطائي</RouterLink>
+          <RouterLink to="/certificates" class="ql">شهاداتي</RouterLink>
+          <RouterLink to="/pricing" class="ql">الاشتراكات وتفعيل كود</RouterLink>
           <RouterLink to="/my-notes" class="ql">ملاحظاتي</RouterLink>
+          <RouterLink to="/leaderboard" class="ql">المتصدرون</RouterLink>
           <RouterLink to="/study-plan" class="ql">خطتي الدراسية</RouterLink>
         </div>
 
@@ -173,6 +239,80 @@ const subjectProgress = computed(() => {
   min-width: 0;
 }
 
+.weakness-card {
+  background: var(--bg-card);
+  border: 1px solid color-mix(in srgb, var(--color-error) 30%, var(--border-color));
+  border-radius: var(--radius-xl);
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.weakness-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.weakness-card-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-h4);
+}
+
+.weakness-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.weakness-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--bg-section);
+}
+
+.weakness-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.weakness-name {
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+
+.weakness-item-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-caption);
+}
+
+.practice-now-link {
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-navy);
+  color: var(--color-white);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.practice-now-link:hover {
+  opacity: 0.92;
+}
+
 .widgets-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -189,7 +329,7 @@ const subjectProgress = computed(() => {
 .quick-links {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-md);
+  gap: var(--space-sm) var(--space-lg);
 }
 
 .ql {

@@ -190,3 +190,31 @@ export function gradeAnswerJson(q: JsonQuestion, selected: string | null): boole
       return false;
   }
 }
+
+export function isGradableQuestion(q: JsonQuestion): boolean {
+  return readType(q) !== 'opinion';
+}
+
+export function gradeAnswerDetailed(
+  q: JsonQuestion,
+  selected: string | null
+): {
+  isCorrect: boolean;
+  pointsAwarded: number;
+  maxPoints: number;
+  needsManualReview?: boolean;
+} {
+  const isCorrect = gradeAnswerJson(q, selected);
+  const rawPts = Number(q.points ?? 1);
+  const maxPoints = Number.isFinite(rawPts) && rawPts > 0 ? rawPts : 1;
+  const pointsAwarded = isCorrect ? maxPoints : 0;
+  const type = readType(q);
+  const answerLen = (str(q.answer) ?? '').length;
+  const needsManualReview =
+    type === 'frq' && Boolean(selected && selected.trim()) && !isCorrect && answerLen > 80;
+
+  return needsManualReview
+    ? { isCorrect, pointsAwarded, maxPoints, needsManualReview: true }
+    : { isCorrect, pointsAwarded, maxPoints };
+}
+

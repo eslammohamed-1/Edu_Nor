@@ -319,6 +319,24 @@ export const authRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
     });
   });
 
+  app.get('/2fa/status', async (req, reply) => {
+    if (!requireSuperAdmin(req, reply)) return;
+    const row = await prisma.userTwoFactor.findUnique({ where: { userId: req.authUser!.id } });
+    let recoveryCodesRemaining = 0;
+    if (row?.recoveryHashesJson) {
+      try {
+        const parsed = JSON.parse(row.recoveryHashesJson) as unknown;
+        if (Array.isArray(parsed)) recoveryCodesRemaining = parsed.length;
+      } catch {
+        recoveryCodesRemaining = 0;
+      }
+    }
+    return reply.send({
+      enabled: Boolean(row?.enabled),
+      recoveryCodesRemaining
+    });
+  });
+
   app.post('/2fa/setup', async (req, reply) => {
     if (!requireSuperAdmin(req, reply)) return;
     const user = await prisma.user.findUnique({ where: { id: req.authUser!.id } });

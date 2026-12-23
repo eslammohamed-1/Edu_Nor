@@ -15,7 +15,7 @@ const emit = defineEmits<{
 }>();
 
 const pieceIds = computed(() => props.question.pieces.map((p) => p.id));
-const correctOrder = computed(() => props.question.solution);
+const correctOrder = computed(() => props.question.solution ?? []);
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
